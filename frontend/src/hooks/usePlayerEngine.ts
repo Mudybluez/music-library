@@ -36,6 +36,7 @@ export interface PlayerEngine {
   enqueueLast(track: Track): void;
   removeFromUpNext(index: number): void;
   clearUpNext(): void;
+  playUpNextAt(index: number): void;
   next(): void;
   prev(): void;
   togglePlay(): void;
@@ -321,6 +322,12 @@ export function usePlayerEngine(
     },
     clearUpNext() {
       setUpNext([]);
+    },
+    playUpNextAt(index) {
+      const track = stateRef.current.upNext[index];
+      if (!track) return;
+      setUpNext((q) => q.slice(index + 1));
+      startTrack(track, true);
     },
     next() {
       advance(true);

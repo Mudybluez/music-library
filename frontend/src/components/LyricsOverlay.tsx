@@ -30,7 +30,7 @@ export function LyricsOverlay({
   const playingRef = useRef(isPlaying);
   playingRef.current = isPlaying;
 
-  const lines = track?.lyrics ?? [];
+  const lines = useMemo(() => track?.lyrics ?? [], [track]);
   const activeIndex = useMemo(() => {
     let idx = 0;
     for (let i = 0; i < lines.length; i++) {
