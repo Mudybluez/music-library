@@ -1,6 +1,6 @@
-# Apple Music Clone - Lossless Player & AI Karaoke (Self-Hosted)
+# Kassym Music - Lossless Player & AI Karaoke (Self-Hosted)
 
-A cross-platform web application built to resemble Apple Music, incorporating advanced audio engine capabilities (crossfading, dynamic radial gradients), live Archive.org search scraping, SQLite-backed library bookmarks, and local DSP-based vocal/instrumental separation (AI Karaoke) + BPM analysis.
+A cross-platform web application with a premium glassmorphic interface, incorporating advanced audio engine capabilities (crossfading, dynamic radial gradients), live Archive.org search scraping, SQLite-backed library bookmarks, and local DSP-based vocal/instrumental separation (AI Karaoke) + BPM analysis.
 
 ---
 
