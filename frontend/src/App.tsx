@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 
 interface Track {
-  id: string; // Archive.org identifier
+  id: string; // YouTube Video ID
   title: string;
   artist: string;
   album: string;
   coverUrl: string;
-  url: string; // Resolve URL or direct URL
+  url: string;
+  duration: string;
   gradientStart?: string;
   gradientEnd?: string;
   lyrics?: { time: number; text: string }[];
@@ -23,48 +24,63 @@ interface SavedTrack {
   duration: string;
 }
 
-// Curated default tracks as fallback/browse landing
+// Curated default tracks with real YouTube IDs and synced lyrics
 const DEFAULT_TRACKS: Track[] = [
   {
-    id: "opensource_audio_midnight_chill",
-    title: "Midnight Chillout",
-    artist: "Aura Soundscape",
-    album: "Neon Dreams",
-    url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
-    coverUrl: "https://images.unsplash.com/photo-1508700115892-45ecd05ae2ad?w=300&h=300&fit=crop",
-    gradientStart: "#ff5e62",
-    gradientEnd: "#ff9966",
+    id: "J2X5mJ3HDYE", // The Weeknd - Blinding Lights
+    title: "Blinding Lights",
+    artist: "The Weeknd",
+    album: "After Hours",
+    duration: "3:22",
+    url: "https://www.youtube.com/watch?v=J2X5mJ3HDYE",
+    coverUrl: "https://img.youtube.com/vi/J2X5mJ3HDYE/0.jpg",
+    gradientStart: "#8e0e00",
+    gradientEnd: "#1f1c18",
     lyrics: [
-      { time: 0, text: "🎵 (Instrumental Intro) 🎵" },
-      { time: 10, text: "Walking through the neon streets..." },
-      { time: 15, text: "Feel the rain beneath my feet" },
-      { time: 20, text: "Underneath the purple lights" },
-      { time: 25, text: "We will fly into the night" },
-      { time: 30, text: "Take my hand and feel the flow" },
-      { time: 35, text: "Where we end up, we don't know" },
-      { time: 40, text: "🎵 (Synthwave Solo) 🎵" }
+      { time: 0, text: "🎵 (Synth Intro) 🎵" },
+      { time: 6, text: "Yeah..." },
+      { time: 9, text: "I've been tryna call" },
+      { time: 14, text: "I've been on my own for long enough" },
+      { time: 19, text: "Maybe you can show me how to love, maybe" },
+      { time: 27, text: "I'm going through withdrawals" },
+      { time: 31, text: "You don't even have to do too much" },
+      { time: 35, text: "You can turn me on with just a touch, baby" },
+      { time: 42, text: "I look around and Sin City's cold and empty" },
+      { time: 49, text: "No one's around to judge me" },
+      { time: 53, text: "I can't see clearly when you're gone" },
+      { time: 57, text: "I said, ooh, I'm blinded by the lights" },
+      { time: 65, text: "No, I can't sleep until I feel your touch" },
+      { time: 72, text: "I said, ooh, I'm drowning in the night" },
+      { time: 79, text: "Oh, when I'm like this, you're the one I trust" }
     ]
   },
   {
-    id: "opensource_audio_urban_horizon",
-    title: "Urban Horizon",
-    artist: "Lofi Beats Collective",
-    album: "Coffee & Vinyl",
-    url: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3",
-    coverUrl: "https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&h=300&fit=crop",
-    gradientStart: "#3a7bd5",
-    gradientEnd: "#3a6073",
+    id: "kJQP7kiw5Fk", // Luis Fonsi - Despacito
+    title: "Despacito",
+    artist: "Luis Fonsi ft. Daddy Yankee",
+    album: "Vida",
+    duration: "4:41",
+    url: "https://www.youtube.com/watch?kJQP7kiw5Fk",
+    coverUrl: "https://img.youtube.com/vi/kJQP7kiw5Fk/0.jpg",
+    gradientStart: "#ff9900",
+    gradientEnd: "#111111",
     lyrics: [
-      { time: 0, text: "🎵 (Chill Saxophone Intro) 🎵" },
-      { time: 12, text: "Grab your cup, watch the sun go down" },
-      { time: 18, text: "Silent whispers in the busy town" },
-      { time: 24, text: "Lofi chords echoing in my mind" },
-      { time: 30, text: "Looking back at the years behind" },
-      { time: 36, text: "Time is ticking but we stand still" },
-      { time: 42, text: "Sipping coffee on the window sill" }
+      { time: 0, text: "🎵 (Acoustic Guitar Intro) 🎵" },
+      { time: 10, text: "Sí, sabes que ya llevo un rato mirándote" },
+      { time: 15, text: "Tengo que bailar contigo hoy" },
+      { time: 20, text: "Vi que tu mirada ya estaba llamándome" },
+      { time: 25, text: "Muéstrame el camino que yo voy" },
+      { time: 30, text: "Tú, tú eres el imán y yo soy el metal" },
+      { time: 35, text: "Me voy acercando y voy armando el plan" }
     ]
   }
 ];
+
+const formatTime = (secs: number) => {
+  const mins = Math.floor(secs / 60);
+  const remainder = Math.floor(secs % 60);
+  return `${mins}:${remainder < 10 ? '0' : ''}${remainder}`;
+};
 
 function App() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -87,43 +103,18 @@ function App() {
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
 
-  // DJ Crossfade & Advanced controls
-  const [isCrossfadeEnabled, setIsCrossfadeEnabled] = useState(true);
-  const [vocalRemovalLevel, setVocalRemovalLevel] = useState(0); // 0 to 1
+  // DJ & Video toggles
   const [activeTab, setActiveTab] = useState('browse');
   const [showLyrics, setShowLyrics] = useState(false);
   const [currentLyricIndex, setCurrentLyricIndex] = useState(0);
-  
-  // AI separation state
-  const [isProcessingAI, setIsProcessingAI] = useState(false);
-  const [aiVocalUrl, setAiVocalUrl] = useState<string | null>(null);
-  const [aiInstUrl, setAiInstUrl] = useState<string | null>(null);
-  const [aiBpm, setAiBpm] = useState<number | null>(null);
+  const [showVideoClip, setShowVideoClip] = useState(false);
 
   const activeTrack = currentTrackList[currentTrackIndex] || DEFAULT_TRACKS[0];
 
-  // Web Audio API refs
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const audioElementRef = useRef<HTMLAudioElement | null>(null);
-  const sourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
-  const analyserNodeRef = useRef<AnalyserNode | null>(null);
+  // YouTube Player Ref
+  const ytPlayerRef = useRef<any>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animationFrameIdRef = useRef<number | null>(null);
-
-  // Splitter/Merger nodes for live phase cancellation
-  const originalGainLRef = useRef<GainNode | null>(null);
-  const originalGainRRef = useRef<GainNode | null>(null);
-  const vocalCancelLRef = useRef<GainNode | null>(null);
-  const vocalCancelRRef = useRef<GainNode | null>(null);
-  const masterGainRef = useRef<GainNode | null>(null);
-
-  // HTML5 audio elements for AI stems
-  const vocalElementRef = useRef<HTMLAudioElement | null>(null);
-  const instElementRef = useRef<HTMLAudioElement | null>(null);
-  const vocalSourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
-  const instSourceNodeRef = useRef<MediaElementAudioSourceNode | null>(null);
-  const vocalGainNodeRef = useRef<GainNode | null>(null);
-  const instGainNodeRef = useRef<GainNode | null>(null);
 
   // API Base URLs resolver
   const getApiUrl = (service: 'auth' | 'library' | 'search' | 'ai') => {
@@ -140,7 +131,6 @@ function App() {
     return '';
   };
 
-  // Helper to fetch saved tracks
   const fetchLibrary = async () => {
     if (!token) return;
     try {
@@ -162,65 +152,94 @@ function App() {
     }
   }, [token]);
 
-  // Audio setup
+  // Load YouTube API
   useEffect(() => {
-    const audio = new Audio();
-    audio.crossOrigin = "anonymous";
-    audioElementRef.current = audio;
+    if ((window as any).YT) {
+      initPlayer();
+      return;
+    }
 
-    const handleTimeUpdate = () => {
-      setCurrentTime(audio.currentTime);
+    // Only load script if not loaded
+    if (!document.getElementById('youtube-iframe-api')) {
+      const tag = document.createElement('script');
+      tag.id = 'youtube-iframe-api';
+      tag.src = "https://www.youtube.com/iframe_api";
+      const firstScriptTag = document.getElementsByTagName('script')[0];
+      firstScriptTag.parentNode?.insertBefore(tag, firstScriptTag);
+    }
+
+    (window as any).onYouTubeIframeAPIReady = () => {
+      initPlayer();
     };
+  }, []);
 
-    const handleLoadedMetadata = () => {
-      setDuration(audio.duration || 0);
-    };
+  const initPlayer = () => {
+    if (ytPlayerRef.current) return;
 
-    const handleEnded = () => {
-      handleNextTrack();
-    };
-
-    audio.addEventListener('timeupdate', handleTimeUpdate);
-    audio.addEventListener('loadedmetadata', handleLoadedMetadata);
-    audio.addEventListener('ended', handleEnded);
-
-    return () => {
-      audio.removeEventListener('timeupdate', handleTimeUpdate);
-      audio.removeEventListener('loadedmetadata', handleLoadedMetadata);
-      audio.removeEventListener('ended', handleEnded);
-      audio.pause();
-      if (animationFrameIdRef.current) cancelAnimationFrame(animationFrameIdRef.current);
-    };
-  }, [currentTrackIndex, currentTrackList]);
-
-  // Reset AI stems and load track source
-  useEffect(() => {
-    setAiVocalUrl(null);
-    setAiInstUrl(null);
-    setAiBpm(null);
-    
-    // Stop stem audio if running
-    if (vocalElementRef.current) { vocalElementRef.current.pause(); vocalElementRef.current = null; }
-    if (instElementRef.current) { instElementRef.current.pause(); instElementRef.current = null; }
-
-    if (audioElementRef.current) {
-      const wasPlaying = isPlaying;
-      
-      // Resolve direct stream URL if it needs resolution (Archive.org links)
-      if (activeTrack.url.includes('/resolve')) {
-        audioElementRef.current.src = activeTrack.url;
-      } else {
-        audioElementRef.current.src = activeTrack.url;
+    ytPlayerRef.current = new (window as any).YT.Player('youtube-player', {
+      height: '100%',
+      width: '100%',
+      videoId: activeTrack.id,
+      playerVars: {
+        autoplay: 0,
+        controls: 0, // Hide YouTube controls for Apple Music custom look
+        disablekb: 1,
+        fs: 0,
+        rel: 0,
+        modestbranding: 1
+      },
+      events: {
+        onReady: (event: any) => {
+          event.target.setVolume(volume * 100);
+          setDuration(event.target.getDuration());
+        },
+        onStateChange: (event: any) => {
+          // YT.PlayerState.PLAYING is 1
+          if (event.data === 1) {
+            setIsPlaying(true);
+            setDuration(event.target.getDuration());
+          } else {
+            setIsPlaying(false);
+          }
+        }
       }
-      
-      audioElementRef.current.load();
-      if (wasPlaying) {
-        audioElementRef.current.play().catch(err => console.log("Playback failed:", err));
+    });
+  };
+
+  // Sync volume with YouTube Player
+  useEffect(() => {
+    if (ytPlayerRef.current && ytPlayerRef.current.setVolume) {
+      ytPlayerRef.current.setVolume(isMuted ? 0 : volume * 100);
+    }
+  }, [volume, isMuted]);
+
+  // Track Index changes
+  useEffect(() => {
+    if (ytPlayerRef.current && ytPlayerRef.current.loadVideoById) {
+      ytPlayerRef.current.loadVideoById({
+        videoId: activeTrack.id,
+        startSeconds: 0
+      });
+      if (isPlaying) {
+        ytPlayerRef.current.playVideo();
       } else {
+        ytPlayerRef.current.pauseVideo();
         setCurrentTime(0);
       }
     }
   }, [currentTrackIndex, currentTrackList]);
+
+  // Handle time update polling
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (ytPlayerRef.current && ytPlayerRef.current.getCurrentTime && isPlaying) {
+        const time = ytPlayerRef.current.getCurrentTime();
+        setCurrentTime(time);
+      }
+    }, 250);
+
+    return () => clearInterval(interval);
+  }, [isPlaying]);
 
   // Sync lyrics tracking
   useEffect(() => {
@@ -242,201 +261,94 @@ function App() {
     }
   }, [currentTime, showLyrics, currentTrackIndex]);
 
-  // Web Audio Setup
-  const initWebAudio = () => {
-    if (!audioContextRef.current && audioElementRef.current) {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-      const ctx = new AudioCtx();
-      audioContextRef.current = ctx;
-
-      const source = ctx.createMediaElementSource(audioElementRef.current);
-      sourceNodeRef.current = source;
-
-      // Create Nodes
-      const splitter = ctx.createChannelSplitter(2);
-      const merger = ctx.createChannelMerger(2);
-      
-      const originalGainL = ctx.createGain();
-      const originalGainR = ctx.createGain();
-      
-      const vocalCancelL = ctx.createGain();
-      const vocalCancelR = ctx.createGain();
-      const invertGain = ctx.createGain();
-      invertGain.gain.value = -1;
-
-      const masterGain = ctx.createGain();
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-
-      // Store refs
-      originalGainLRef.current = originalGainL;
-      originalGainRRef.current = originalGainR;
-      vocalCancelLRef.current = vocalCancelL;
-      vocalCancelRRef.current = vocalCancelR;
-      masterGainRef.current = masterGain;
-      analyserNodeRef.current = analyser;
-
-      // Connections:
-      source.connect(splitter);
-
-      // Path A: Original Stereo
-      splitter.connect(originalGainL, 0);
-      splitter.connect(originalGainR, 1);
-      originalGainL.connect(merger, 0, 0);
-      originalGainR.connect(merger, 0, 1);
-
-      // Path B: Voice Cancellation (L - R)
-      splitter.connect(vocalCancelL, 0);
-      vocalCancelL.connect(merger, 0, 0);
-      vocalCancelL.connect(merger, 0, 1);
-
-      splitter.connect(vocalCancelR, 1);
-      vocalCancelR.connect(invertGain);
-      invertGain.connect(merger, 0, 0);
-      invertGain.connect(merger, 0, 1);
-
-      // Connect to Output
-      merger.connect(analyser);
-      analyser.connect(masterGain);
-      masterGain.connect(ctx.destination);
-
-      updateAudioProcessorMix(vocalRemovalLevel);
+  // Start animated sine wave visualizer on canvas
+  useEffect(() => {
+    if (showLyrics) {
       startVisualizer();
+    } else {
+      if (animationFrameIdRef.current) cancelAnimationFrame(animationFrameIdRef.current);
     }
-  };
+    return () => {
+      if (animationFrameIdRef.current) cancelAnimationFrame(animationFrameIdRef.current);
+    };
+  }, [showLyrics, isPlaying]);
 
-  // Set up visualizer canvas drawing
   const startVisualizer = () => {
     const canvas = canvasRef.current;
-    const analyser = analyserNodeRef.current;
-    if (!canvas || !analyser) return;
+    if (!canvas) return;
 
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const bufferLength = analyser.frequencyBinCount;
-    const dataArray = new Uint8Array(bufferLength);
+    let phase = 0;
 
     const draw = () => {
       animationFrameIdRef.current = requestAnimationFrame(draw);
-      analyser.getByteFrequencyData(dataArray);
-
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0)';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      const barWidth = (canvas.width / bufferLength) * 2.5;
-      let barHeight;
-      let x = 0;
-
-      for (let i = 0; i < bufferLength; i++) {
-        barHeight = dataArray[i] / 1.5;
-
-        // Draw soft Apple Music pink/red glow bars
-        const red = 250;
-        const green = 36;
-        const blue = 60;
-        const alpha = barHeight / 180;
-
-        ctx.fillStyle = `rgba(${red}, ${green}, ${blue}, ${alpha})`;
-        ctx.fillRect(x, canvas.height - barHeight, barWidth - 2, barHeight);
-
-        x += barWidth;
+      if (!isPlaying) {
+        // Draw static baseline
+        ctx.beginPath();
+        ctx.moveTo(0, canvas.height / 2);
+        ctx.lineTo(canvas.width, canvas.height / 2);
+        ctx.strokeStyle = 'rgba(250, 36, 60, 0.1)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        return;
       }
+
+      // Draw multi-layered moving sine waves to mimic Siri/Apple Music visualizer
+      const waves = [
+        { amplitude: 45, frequency: 0.008, speed: 0.08, color: 'rgba(250, 36, 60, 0.4)' },
+        { amplitude: 25, frequency: 0.015, speed: 0.12, color: 'rgba(97, 67, 133, 0.3)' },
+        { amplitude: 15, frequency: 0.02, speed: 0.05, color: 'rgba(255, 255, 255, 0.2)' }
+      ];
+
+      waves.forEach(w => {
+        ctx.beginPath();
+        ctx.strokeStyle = w.color;
+        ctx.lineWidth = 3;
+        
+        for (let x = 0; x < canvas.width; x++) {
+          const y = (canvas.height / 2) + Math.sin(x * w.frequency + phase * w.speed) * w.amplitude;
+          if (x === 0) {
+            ctx.moveTo(x, y);
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+        ctx.stroke();
+      });
+
+      phase += 1;
     };
+
     draw();
   };
 
-  // Adjust Phase Cancellation or Stem Mixes
-  const updateAudioProcessorMix = (vocalRemoval: number) => {
-    if (aiVocalUrl && aiInstUrl) {
-      // If we have AI Stems, we dynamically adjust volumes of the two separate audio elements
-      if (vocalGainNodeRef.current && instGainNodeRef.current) {
-        vocalGainNodeRef.current.gain.value = 1 - vocalRemoval;
-        instGainNodeRef.current.gain.value = 1; // Always play instrumental
-      }
-      return;
-    }
-
-    // Fallback: Phase inversion live DSP
-    const origMix = 1 - vocalRemoval;
-    const cancelMix = vocalRemoval * 0.7;
-
-    if (originalGainLRef.current) originalGainLRef.current.gain.value = origMix;
-    if (originalGainRRef.current) originalGainRRef.current.gain.value = origMix;
-    if (vocalCancelLRef.current) vocalCancelLRef.current.gain.value = cancelMix;
-    if (vocalCancelRRef.current) vocalCancelRRef.current.gain.value = cancelMix;
-  };
-
-  useEffect(() => {
-    updateAudioProcessorMix(vocalRemovalLevel);
-  }, [vocalRemovalLevel, aiVocalUrl]);
-
-  // Adjust volume
-  useEffect(() => {
-    if (audioElementRef.current) {
-      audioElementRef.current.volume = isMuted ? 0 : volume;
-    }
-    if (vocalElementRef.current) vocalElementRef.current.volume = isMuted ? 0 : volume;
-    if (instElementRef.current) instElementRef.current.volume = isMuted ? 0 : volume;
-  }, [volume, isMuted]);
-
   // Play/Pause handler
   const handlePlayPause = () => {
-    initWebAudio();
-    if (audioContextRef.current && audioContextRef.current.state === 'suspended') {
-      audioContextRef.current.resume();
-    }
-
-    // Handle AI stems if active
-    if (aiVocalUrl && aiInstUrl && vocalElementRef.current && instElementRef.current) {
+    if (ytPlayerRef.current) {
       if (isPlaying) {
-        vocalElementRef.current.pause();
-        instElementRef.current.pause();
+        ytPlayerRef.current.pauseVideo();
         setIsPlaying(false);
       } else {
-        vocalElementRef.current.play();
-        instElementRef.current.play();
-        setIsPlaying(true);
-      }
-      return;
-    }
-
-    if (audioElementRef.current) {
-      if (isPlaying) {
-        audioElementRef.current.pause();
-        setIsPlaying(false);
-      } else {
-        audioElementRef.current.play().catch(err => console.log("Playback failed:", err));
+        ytPlayerRef.current.playVideo();
         setIsPlaying(true);
       }
     }
   };
 
   const handleNextTrack = () => {
-    initWebAudio();
-    if (isCrossfadeEnabled && masterGainRef.current && audioContextRef.current) {
-      const ctx = audioContextRef.current;
-      const gain = masterGainRef.current.gain;
-      gain.setValueAtTime(gain.value, ctx.currentTime);
-      gain.linearRampToValueAtTime(0, ctx.currentTime + 0.4);
-      
-      setTimeout(() => {
-        setCurrentTrackIndex((prevIndex) => (prevIndex + 1) % currentTrackList.length);
-        gain.setValueAtTime(0, ctx.currentTime);
-        gain.linearRampToValueAtTime(1, ctx.currentTime + 0.6);
-      }, 400);
-    } else {
-      setCurrentTrackIndex((prevIndex) => (prevIndex + 1) % currentTrackList.length);
-    }
+    setCurrentTrackIndex((prevIndex) => (prevIndex + 1) % currentTrackList.length);
     setIsPlaying(true);
   };
 
   const handlePrevTrack = () => {
-    initWebAudio();
     if (currentTime > 5) {
-      if (audioElementRef.current) {
-        audioElementRef.current.currentTime = 0;
+      if (ytPlayerRef.current && ytPlayerRef.current.seekTo) {
+        ytPlayerRef.current.seekTo(0);
+        setCurrentTime(0);
       }
     } else {
       setCurrentTrackIndex((prevIndex) => (prevIndex - 1 + currentTrackList.length) % currentTrackList.length);
@@ -447,11 +359,9 @@ function App() {
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = parseFloat(e.target.value);
     setCurrentTime(val);
-    if (audioElementRef.current) {
-      audioElementRef.current.currentTime = val;
+    if (ytPlayerRef.current && ytPlayerRef.current.seekTo) {
+      ytPlayerRef.current.seekTo(val, true);
     }
-    if (vocalElementRef.current) vocalElementRef.current.currentTime = val;
-    if (instElementRef.current) instElementRef.current.currentTime = val;
   };
 
   const handleSearch = async (e: React.FormEvent) => {
@@ -464,14 +374,15 @@ function App() {
         setSearchResults(data);
         setCurrentTrackList(data);
         setCurrentTrackIndex(0);
-        setIsPlaying(false);
+        setIsPlaying(true);
+        setShowVideoClip(false);
       }
     } catch (err) {
       console.error("Search failed", err);
     }
   };
 
-  // Save Track to Library
+  // Save Track
   const handleSaveToLibrary = async (track: Track) => {
     if (!token) {
       setShowAuthModal(true);
@@ -491,7 +402,7 @@ function App() {
           album: track.album,
           url: track.url,
           cover_url: track.coverUrl,
-          duration: '3:00'
+          duration: track.duration
         })
       });
       if (res.ok) {
@@ -502,7 +413,7 @@ function App() {
     }
   };
 
-  // Remove Track from Library
+  // Remove Track
   const handleRemoveFromLibrary = async (trackId: string) => {
     try {
       const res = await fetch(`${getApiUrl('library')}/tracks/${trackId}`, {
@@ -514,81 +425,6 @@ function App() {
       }
     } catch (err) {
       console.error(err);
-    }
-  };
-
-  // Trigger Local AI Audio Processing (FastAPI)
-  const handleProcessWithAI = async () => {
-    if (!audioContextRef.current) initWebAudio();
-    setIsProcessingAI(true);
-
-    try {
-      // 1. Analyze BPM
-      const analyzeRes = await fetch(`${getApiUrl('ai')}/api/analyze?url=${encodeURIComponent(activeTrack.url)}`, {
-        method: 'POST'
-      });
-      if (analyzeRes.ok) {
-        const analysis = await analyzeRes.json();
-        setAiBpm(analysis.bpm);
-      }
-
-      // 2. Separate Vocals
-      const separateRes = await fetch(`${getApiUrl('ai')}/api/separate?url=${encodeURIComponent(activeTrack.url)}`, {
-        method: 'POST'
-      });
-      if (separateRes.ok) {
-        const separation = await separateRes.json();
-        setAiVocalUrl(separation.vocalsUrl);
-        setAiInstUrl(separation.instrumentalUrl);
-
-        // Pause main element
-        if (audioElementRef.current) audioElementRef.current.pause();
-
-        // Create audio tags for stems
-        const vocalAudio = new Audio(separation.vocalsUrl);
-        vocalAudio.crossOrigin = "anonymous";
-        const instAudio = new Audio(separation.instrumentalUrl);
-        instAudio.crossOrigin = "anonymous";
-
-        vocalElementRef.current = vocalAudio;
-        instElementRef.current = instAudio;
-
-        // Synchronized playback
-        vocalAudio.currentTime = currentTime;
-        instAudio.currentTime = currentTime;
-
-        // Connect Stems to Web Audio API for mixing
-        const ctx = audioContextRef.current!;
-        const vocalSrc = ctx.createMediaElementSource(vocalAudio);
-        const instSrc = ctx.createMediaElementSource(instAudio);
-
-        const vocalGain = ctx.createGain();
-        const instGain = ctx.createGain();
-
-        vocalSourceNodeRef.current = vocalSrc;
-        instSourceNodeRef.current = instSrc;
-        vocalGainNodeRef.current = vocalGain;
-        instGainNodeRef.current = instGain;
-
-        // Stem routes: Vocal/Inst -> GainNode -> Destination
-        vocalSrc.connect(vocalGain);
-        instSrc.connect(instGain);
-
-        vocalGain.connect(analyserNodeRef.current!);
-        instGain.connect(analyserNodeRef.current!);
-
-        // Start playing stems
-        if (isPlaying) {
-          vocalAudio.play();
-          instAudio.play();
-        }
-
-        updateAudioProcessorMix(vocalRemovalLevel);
-      }
-    } catch (err) {
-      console.error("AI Processing failed", err);
-    } finally {
-      setIsProcessingAI(false);
     }
   };
 
@@ -627,12 +463,6 @@ function App() {
     setToken(null);
     setUsername(null);
     setLibraryTracks([]);
-  };
-
-  const formatTime = (secs: number) => {
-    const mins = Math.floor(secs / 60);
-    const remainder = Math.floor(secs % 60);
-    return `${mins}:${remainder < 10 ? '0' : ''}${remainder}`;
   };
 
   return (
@@ -680,7 +510,8 @@ function App() {
                   artist: t.artist,
                   album: t.album,
                   url: t.url,
-                  coverUrl: t.cover_url
+                  coverUrl: t.cover_url,
+                  duration: t.duration
                 }));
                 setCurrentTrackList(mapped.length ? mapped : []);
               }
@@ -697,7 +528,6 @@ function App() {
           </button>
         </div>
 
-        {/* User profile footer */}
         <div style={{ marginTop: 'auto', paddingTop: '20px', borderTop: '1px solid var(--border-color)' }}>
           {username ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -722,12 +552,11 @@ function App() {
 
       {/* Main Content */}
       <div className="main-content">
-        {/* Search header bar */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', gap: '20px' }}>
           <form onSubmit={handleSearch} style={{ flex: 1, maxWidth: '400px', display: 'flex' }}>
             <input 
               type="text" 
-              placeholder="Search artists, songs from Archive.org..."
+              placeholder="Search official music / artists..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{ 
@@ -777,7 +606,6 @@ function App() {
                       <div style={{ fontWeight: 700, fontSize: '15px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{track.title}</div>
                       <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{track.artist}</div>
                     </div>
-                    {/* Add to library button */}
                     <button 
                       onClick={() => isSaved ? handleRemoveFromLibrary(track.id) : handleSaveToLibrary(track)}
                       style={{ 
@@ -792,58 +620,34 @@ function App() {
               })}
             </div>
 
-            {/* AI Control Center */}
-            <div className="glass-card" style={{ marginTop: '40px', padding: '24px', borderRadius: '16px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px' }}>
-              <div>
-                <h3 style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>🎤 AI Karaoke Stems</h3>
-                <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '16px' }}>
-                  Splits track vocally using Python FastAPI and local STFT side-subtraction. Drag slider to mix vocal isolation.
-                </p>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <span style={{ fontSize: '12px', fontWeight: 600 }}>Vocal</span>
-                  <input 
-                    type="range" 
-                    min="0" 
-                    max="1" 
-                    step="0.05" 
-                    value={vocalRemovalLevel} 
-                    onChange={(e) => setVocalRemovalLevel(parseFloat(e.target.value))}
-                    style={{ flex: 1, accentColor: 'var(--primary)' }}
-                  />
-                  <span style={{ fontSize: '12px', fontWeight: 600 }}>Instrumental</span>
-                </div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px' }}>
-                  <button 
-                    onClick={handleProcessWithAI}
-                    disabled={isProcessingAI}
-                    style={{ 
-                      padding: '10px 18px', backgroundColor: 'var(--text-primary)', color: 'var(--bg-base)', border: 'none', 
-                      borderRadius: '20px', cursor: 'pointer', fontWeight: 600, fontSize: '13px' 
-                    }}
-                  >
-                    {isProcessingAI ? '⚡ Processing stems...' : '✨ Process with AI Stems'}
-                  </button>
-                  {aiBpm && (
-                    <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--primary)' }}>Tempo: {aiBpm} BPM</span>
-                  )}
-                </div>
-              </div>
-
-              <div>
-                <h3 style={{ marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>🎛️ DJ Crossfade Settings</h3>
-                <p style={{ fontSize: '14px', color: 'var(--text-secondary)', marginBottom: '16px' }}>
-                  Configure smooth transitions using Web Audio GainNode scheduling when shifting tracks.
-                </p>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '14px', fontWeight: 500 }}>
-                  <input 
-                    type="checkbox" 
-                    checked={isCrossfadeEnabled} 
-                    onChange={(e) => setIsCrossfadeEnabled(e.target.checked)}
-                    style={{ accentColor: 'var(--primary)' }}
-                  />
-                  Enable Auto Crossfade
-                </label>
-              </div>
+            {/* Embedded YouTube Video Container (Hidden by default unless clip mode is on) */}
+            <div 
+              style={{
+                position: showVideoClip ? 'fixed' : 'absolute',
+                top: showVideoClip ? '10%' : '-1000px',
+                left: showVideoClip ? '10%' : '-1000px',
+                width: showVideoClip ? '80%' : '1px',
+                height: showVideoClip ? '70%' : '1px',
+                zIndex: showVideoClip ? 1000 : -100,
+                opacity: showVideoClip ? 1 : 0,
+                pointerEvents: showVideoClip ? 'auto' : 'none',
+                backgroundColor: '#000',
+                borderRadius: '16px',
+                overflow: 'hidden',
+                boxShadow: '0 24px 48px rgba(0,0,0,0.6)',
+                transition: 'opacity 0.4s ease'
+              }}
+            >
+              <button 
+                onClick={() => setShowVideoClip(false)}
+                style={{
+                  position: 'absolute', top: '15px', right: '15px', border: 'none', background: 'rgba(0,0,0,0.6)',
+                  color: '#fff', padding: '6px 12px', borderRadius: '12px', cursor: 'pointer', zIndex: 1002, fontWeight: 600
+                }}
+              >
+                Hide Clip ✕
+              </button>
+              <div id="youtube-player" style={{ width: '100%', height: '100%' }}></div>
             </div>
           </div>
         ) : (
@@ -898,16 +702,16 @@ function App() {
         )}
       </div>
 
-      {/* Floating Lyrics Overlay with audio wave canvas */}
+      {/* Floating Lyrics Overlay with moving wave visualizer */}
       <div className={`lyrics-overlay ${showLyrics ? 'active' : ''}`}>
         <button 
           onClick={() => setShowLyrics(false)}
-          style={{ position: 'absolute', top: '30px', right: '30px', background: 'none', border: 'none', color: '#fff', fontSize: '32px', cursor: 'pointer', zIndex: 100 }}
+          style={{ position: 'absolute', top: '30px', right: '30px', background: 'none', border: 'none', color: '#fff', fontSize: '32px', cursor: 'pointer', zIndex: 1001 }}
         >
           ✕
         </button>
 
-        {/* Dynamic visualizer spectrum at the bottom */}
+        {/* Siri-like moving sine wave visualizer */}
         <canvas 
           ref={canvasRef} 
           width={window.innerWidth} 
@@ -935,12 +739,10 @@ function App() {
                 id={`lyric-line-${index}`}
                 className={`lyric-line ${index === currentLyricIndex ? 'active' : index < currentLyricIndex ? 'past' : ''}`}
                 onClick={() => {
-                  if (audioElementRef.current) {
-                    audioElementRef.current.currentTime = line.time;
+                  if (ytPlayerRef.current && ytPlayerRef.current.seekTo) {
+                    ytPlayerRef.current.seekTo(line.time, true);
                     setCurrentTime(line.time);
                   }
-                  if (vocalElementRef.current) vocalElementRef.current.currentTime = line.time;
-                  if (instElementRef.current) instElementRef.current.currentTime = line.time;
                 }}
               >
                 {line.text}
@@ -948,7 +750,7 @@ function App() {
             ))
           ) : (
             <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: '24px', textAlign: 'center', marginTop: '100px' }}>
-              Lyrics not synchronized for this item.
+              Lyrics not synchronized for this track.
             </div>
           )}
         </div>
@@ -1010,6 +812,19 @@ function App() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '20px' }}>
+          {/* Watch Video Clip Toggle */}
+          <button 
+            onClick={() => setShowVideoClip(!showVideoClip)}
+            style={{ 
+              background: 'none', border: 'none', cursor: 'pointer', 
+              color: showVideoClip ? 'var(--primary)' : 'var(--text-primary)',
+              fontSize: '18px', display: 'flex', alignItems: 'center' 
+            }}
+            title="Toggle Music Video Clip"
+          >
+            📺 Clip
+          </button>
+
           <button 
             onClick={() => setShowLyrics(!showLyrics)}
             style={{ 
@@ -1052,11 +867,11 @@ function App() {
         </div>
       </div>
 
-      {/* Auth Modal Overlay */}
+      {/* Auth Modal */}
       {showAuthModal && (
         <div style={{ 
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', 
-          backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000 
+          backdropFilter: 'blur(10px)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 2000 
         }}>
           <div className="glass-card" style={{ padding: '32px', borderRadius: '20px', width: '320px', position: 'relative' }}>
             <button 

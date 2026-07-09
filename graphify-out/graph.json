@@ -200,7 +200,7 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "frontend_package_devdependencies",
-      "community": 9,
+      "community": 21,
       "norm_label": "devdependencies"
     },
     {
@@ -210,7 +210,7 @@
       "source_location": "L17",
       "_origin": "ast",
       "id": "frontend_package_devdependencies_types_node",
-      "community": 9,
+      "community": 21,
       "norm_label": "@types/node"
     },
     {
@@ -220,7 +220,7 @@
       "source_location": "L18",
       "_origin": "ast",
       "id": "frontend_package_devdependencies_types_react",
-      "community": 9,
+      "community": 21,
       "norm_label": "@types/react"
     },
     {
@@ -230,7 +230,7 @@
       "source_location": "L19",
       "_origin": "ast",
       "id": "frontend_package_devdependencies_types_react_dom",
-      "community": 9,
+      "community": 21,
       "norm_label": "@types/react-dom"
     },
     {
@@ -240,7 +240,7 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "frontend_package_devdependencies_vitejs_plugin_react",
-      "community": 9,
+      "community": 21,
       "norm_label": "@vitejs/plugin-react"
     },
     {
@@ -250,7 +250,7 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "frontend_package_devdependencies_oxlint",
-      "community": 9,
+      "community": 21,
       "norm_label": "oxlint"
     },
     {
@@ -260,7 +260,7 @@
       "source_location": "L22",
       "_origin": "ast",
       "id": "frontend_package_devdependencies_typescript",
-      "community": 9,
+      "community": 21,
       "norm_label": "typescript"
     },
     {
@@ -270,7 +270,7 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "frontend_package_devdependencies_vite",
-      "community": 9,
+      "community": 21,
       "norm_label": "vite"
     },
     {
@@ -297,7 +297,7 @@
       "label": "SavedTrack",
       "file_type": "code",
       "source_file": "frontend/src/App.tsx",
-      "source_location": "L15",
+      "source_location": "L16",
       "_origin": "ast",
       "id": "frontend_src_app_savedtrack",
       "community": 13,
@@ -307,17 +307,27 @@
       "label": "DEFAULT_TRACKS",
       "file_type": "code",
       "source_file": "frontend/src/App.tsx",
-      "source_location": "L27",
+      "source_location": "L28",
       "_origin": "ast",
       "id": "frontend_src_app_default_tracks",
       "community": 13,
       "norm_label": "default_tracks"
     },
     {
+      "label": "formatTime()",
+      "file_type": "code",
+      "source_file": "frontend/src/App.tsx",
+      "source_location": "L79",
+      "_origin": "ast",
+      "id": "frontend_src_app_formattime",
+      "community": 13,
+      "norm_label": "formattime()"
+    },
+    {
       "label": "App()",
       "file_type": "code",
       "source_file": "frontend/src/App.tsx",
-      "source_location": "L69",
+      "source_location": "L85",
       "_origin": "ast",
       "id": "frontend_src_app_app",
       "community": 13,
@@ -957,21 +967,21 @@
       "label": "app",
       "file_type": "code",
       "source_file": "services/scraper-streaming/server.js",
-      "source_location": "L5",
+      "source_location": "L4",
       "_origin": "ast",
       "id": "services_scraper_streaming_server_app",
       "community": 20,
       "norm_label": "app"
     },
     {
-      "label": "pipeStream()",
+      "label": "searchYouTube()",
       "file_type": "code",
       "source_file": "services/scraper-streaming/server.js",
-      "source_location": "L121",
+      "source_location": "L10",
       "_origin": "ast",
-      "id": "services_scraper_streaming_server_pipestream",
+      "id": "services_scraper_streaming_server_searchyoutube",
       "community": 20,
-      "norm_label": "pipestream()"
+      "norm_label": "searchyoutube()"
     },
     {
       "label": "package.json",
@@ -1671,7 +1681,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/src/App.tsx",
-      "source_location": "L69",
+      "source_location": "L85",
       "weight": 1.0,
       "source": "frontend_src_app",
       "target": "frontend_src_app_app",
@@ -1681,7 +1691,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/src/App.tsx",
-      "source_location": "L27",
+      "source_location": "L28",
       "weight": 1.0,
       "source": "frontend_src_app",
       "target": "frontend_src_app_default_tracks",
@@ -1691,7 +1701,17 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "frontend/src/App.tsx",
-      "source_location": "L15",
+      "source_location": "L79",
+      "weight": 1.0,
+      "source": "frontend_src_app",
+      "target": "frontend_src_app_formattime",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "frontend/src/App.tsx",
+      "source_location": "L16",
       "weight": 1.0,
       "source": "frontend_src_app",
       "target": "frontend_src_app_savedtrack",
@@ -1716,6 +1736,17 @@
       "weight": 1.0,
       "source": "frontend_src_main",
       "target": "frontend_src_app",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "frontend/src/App.tsx",
+      "source_location": "L801",
+      "weight": 1.0,
+      "source": "frontend_src_app_app",
+      "target": "frontend_src_app_formattime",
       "confidence_score": 1.0
     },
     {
@@ -2318,7 +2349,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "services/scraper-streaming/server.js",
-      "source_location": "L5",
+      "source_location": "L4",
       "weight": 1.0,
       "source": "services_scraper_streaming_server",
       "target": "services_scraper_streaming_server_app",
@@ -2328,10 +2359,10 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "services/scraper-streaming/server.js",
-      "source_location": "L121",
+      "source_location": "L10",
       "weight": 1.0,
       "source": "services_scraper_streaming_server",
-      "target": "services_scraper_streaming_server_pipestream",
+      "target": "services_scraper_streaming_server_searchyoutube",
       "confidence_score": 1.0
     },
     {
@@ -2657,5 +2688,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "57e0c86b853eef1543ef64e77e336940cb97cf81"
+  "built_at_commit": "3ef7dc99867ef45344bf68212f6bd540333cd542"
 }
