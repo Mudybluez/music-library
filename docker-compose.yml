@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:80"
+    depends_on:
+      - user-library
+      - scraper-streaming
+      - ai-audio
+    networks:
+      - music-network
+
+  user-library:
+    build:
+      context: ./services/user-library
+      dockerfile: Dockerfile
+    ports:
+      - "5001:5001"
+    volumes:
+      - user-library-data:/app
+    networks:
+      - music-network
+
+  scraper-streaming:
+    build:
+      context: ./services/scraper-streaming
+      dockerfile: Dockerfile
+    ports:
+      - "5002:5002"
+    networks:
+      - music-network
+
+  ai-audio:
+    build:
+      context: ./services/ai-audio
+      dockerfile: Dockerfile
+    ports:
+      - "5003:5003"
+    volumes:
+      - ai-audio-static:/app/static
+    networks:
+      - music-network
+
+volumes:
+  user-library-data:
+  ai-audio-static:
+
+networks:
+  music-network:
+    driver: bridge
