@@ -1,0 +1,10 @@
+# Never copy host-built node_modules into the image: native modules
+# (e.g. sqlite3) compiled on the host clobber the Linux build produced by
+# `RUN npm install`, causing "Exec format error" at runtime.
+node_modules
+npm-debug.log
+.git
+.gitignore
+Dockerfile
+.dockerignore
+*.db

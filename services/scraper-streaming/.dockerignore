@@ -1,0 +1,8 @@
+# Keep host-built node_modules out of the image so the container uses the
+# Linux build produced by `RUN npm install`.
+node_modules
+npm-debug.log
+.git
+.gitignore
+Dockerfile
+.dockerignore
