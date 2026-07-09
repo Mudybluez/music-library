@@ -20,8 +20,12 @@ services:
       dockerfile: Dockerfile
     ports:
       - "5001:5001"
+    environment:
+      # Persist only the SQLite database, not the whole app dir, so the
+      # volume no longer shadows the image's node_modules on rebuild.
+      - DB_PATH=/app/data/library.db
     volumes:
-      - user-library-data:/app
+      - user-library-data:/app/data
     networks:
       - music-network
 

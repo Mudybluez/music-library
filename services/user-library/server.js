@@ -5,6 +5,7 @@ import bcrypt from 'bcryptjs';
 import sqlite3 from 'sqlite3';
 import { fileURLToPath } from 'url';
 import path from 'path';
+import fs from 'fs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -14,8 +15,11 @@ const JWT_SECRET = process.env.JWT_SECRET || 'music_secret_key_123';
 app.use(cors());
 app.use(express.json());
 
-// Initialize SQLite database
-const dbPath = path.join(__dirname, 'library.db');
+// Initialize SQLite database. DB_PATH lets deployment mount a dedicated
+// data volume (so the volume no longer has to shadow the whole app dir).
+// Falls back to the legacy in-app location for older environments.
+const dbPath = process.env.DB_PATH || path.join(__dirname, 'library.db');
+fs.mkdirSync(path.dirname(dbPath), { recursive: true });
 const db = new sqlite3.Database(dbPath, (err) => {
   if (err) {
     console.error('Database opening error:', err);
