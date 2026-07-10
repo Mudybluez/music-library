@@ -73,6 +73,13 @@ function clean(text: string): string {
 interface LrclibRecord {
   syncedLyrics?: string | null;
   plainLyrics?: string | null;
+  duration?: number | null;
+}
+
+function parseDurationText(text: string): number {
+  const parts = text.split(':').map((p) => parseInt(p, 10));
+  if (!parts.length || parts.some(Number.isNaN)) return 0;
+  return parts.reduce((acc, p) => acc * 60 + p, 0);
 }
 
 function toLines(rec: LrclibRecord | null): LyricLine[] | null {
@@ -113,21 +120,30 @@ export async function fetchLyrics(track: Track): Promise<LyricLine[] | null> {
 
   const artist = clean(track.artist);
   const title = clean(track.title);
+  // Duration disambiguates versions: without it LRCLIB can return a live /
+  // extended / sped-up cut whose timestamps drift against what's playing.
+  const seconds = parseDurationText(track.duration);
 
-  // Exact match first.
-  let lines = toLines(
-    (await getJson(
-      `${LRCLIB_API_URL}/get?artist_name=${encodeURIComponent(artist)}&track_name=${encodeURIComponent(title)}`
-    )) as LrclibRecord | null
-  );
+  // Exact match first (duration param makes LRCLIB pick the right version).
+  const getUrl =
+    `${LRCLIB_API_URL}/get?artist_name=${encodeURIComponent(artist)}` +
+    `&track_name=${encodeURIComponent(title)}` +
+    (seconds ? `&duration=${seconds}` : '');
+  let lines = toLines((await getJson(getUrl)) as LrclibRecord | null);
 
-  // Fuzzy search fallback — prefer a synced record.
+  // Fuzzy search fallback — prefer a synced record with a close duration.
   if (!lines) {
     const results = (await getJson(
       `${LRCLIB_API_URL}/search?track_name=${encodeURIComponent(title)}&artist_name=${encodeURIComponent(artist)}`
     )) as LrclibRecord[] | null;
     if (Array.isArray(results) && results.length) {
-      const best = results.find((r) => r.syncedLyrics) ?? results[0];
+      const closeEnough = (r: LrclibRecord) =>
+        !seconds || !r.duration || Math.abs(r.duration - seconds) <= 7;
+      const best =
+        results.find((r) => r.syncedLyrics && closeEnough(r)) ??
+        results.find((r) => r.syncedLyrics) ??
+        results.find(closeEnough) ??
+        results[0];
       lines = toLines(best);
     }
   }
