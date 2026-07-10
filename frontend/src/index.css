@@ -1514,6 +1514,8 @@ img {
   display: flex;
   justify-content: center;
   align-items: center;
+  gap: 56px;
+  padding: 0 64px;
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.5s cubic-bezier(0.25, 0.8, 0.25, 1);
@@ -1547,19 +1549,20 @@ img {
   opacity: 0.7;
 }
 
+/* Left column: compact now-playing card in the flex flow (no longer an
+   absolutely positioned block that could sit on top of the lyrics). */
 .lyrics-now-playing {
-  position: absolute;
-  left: 72px;
-  top: 12%;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 18px;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 240px;
 }
 
 .lyrics-now-playing img {
-  width: 210px;
-  height: 210px;
+  width: 200px;
+  height: 200px;
   border-radius: var(--radius-md);
   object-fit: cover;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
@@ -1567,23 +1570,24 @@ img {
 
 .lyrics-np-text {
   color: #fff;
-  text-align: center;
+  text-align: left;
 }
 
 .lyrics-np-text h2 {
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 20px;
+  line-height: 1.2;
 }
 
 .lyrics-np-text div {
   color: rgba(255, 255, 255, 0.6);
   margin-top: 4px;
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .lyrics-container {
-  max-width: 700px;
-  width: 90%;
+  flex: 0 1 680px;
+  min-width: 0;
   height: 72%;
   overflow-y: auto;
   mask-image: linear-gradient(to bottom, transparent 0%, white 15%, white 85%, transparent 100%);
@@ -2215,185 +2219,64 @@ img {
   margin-bottom: 10px;
 }
 
-/* ---------- Karaoke Studio ---------- */
+/* ---------- Karaoke (in-player) ---------- */
 
-.karaoke-drop {
-  max-width: 560px;
-  padding: 52px 40px;
-  text-align: center;
-  cursor: pointer;
-  border-style: dashed;
-  border-width: 2px;
-  border-color: var(--border-color);
-  transition: var(--transition-fast);
+.karaoke-btn.loading {
+  color: var(--primary);
+  animation: karaokeBusy 1s ease-in-out infinite;
+  cursor: progress;
 }
 
-.karaoke-drop:hover,
-.karaoke-drop.drag-over {
-  border-color: rgba(var(--primary-rgb), 0.55);
-  background: rgba(var(--primary-rgb), 0.06);
+@keyframes karaokeBusy {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
 }
 
-.karaoke-drop-icon,
-.karaoke-pulse {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  margin: 0 auto 16px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  background: linear-gradient(135deg, var(--primary), var(--accent));
-  box-shadow: 0 10px 30px rgba(var(--primary-rgb), 0.4);
+.vocal-slider {
+  width: 64px;
 }
 
-.karaoke-drop h3,
-.karaoke-processing h3 {
-  font-family: var(--font-display);
-  font-size: 19px;
-  margin-bottom: 6px;
-}
-
-.karaoke-drop p,
-.karaoke-processing p {
-  color: var(--text-secondary);
-  font-size: 13.5px;
-}
-
-.karaoke-processing {
-  max-width: 560px;
-  padding: 52px 40px;
-  text-align: center;
-}
-
-.karaoke-pulse {
-  animation: karaokePulse 1.4s ease-in-out infinite;
-}
-
-@keyframes karaokePulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 10px 30px rgba(var(--primary-rgb), 0.4); }
-  50% { transform: scale(1.08); box-shadow: 0 14px 44px rgba(var(--primary-rgb), 0.6); }
-}
-
-.karaoke-player {
-  max-width: 560px;
-  padding: 26px 28px;
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-}
-
-.karaoke-track-head {
+.fp-vocal-fader {
   display: flex;
   align-items: center;
   gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.85);
 }
 
-.karaoke-badge {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  background: linear-gradient(135deg, var(--primary), var(--accent));
-  flex-shrink: 0;
-}
-
-.karaoke-track-name {
-  flex: 1;
-  min-width: 0;
-  font-weight: 700;
-  font-size: 14.5px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.karaoke-transport {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.karaoke-play {
-  width: 56px;
-  height: 56px;
-  background: linear-gradient(135deg, var(--primary), var(--primary-hover));
-  color: #fff;
-  box-shadow: 0 8px 22px rgba(var(--primary-rgb), 0.45);
-  flex-shrink: 0;
-}
-
-.karaoke-timeline {
-  flex: 1;
-  min-width: 0;
-}
-
-.karaoke-slider {
-  background: rgba(var(--primary-rgb), 0.18);
-  accent-color: var(--primary);
-}
-
-.karaoke-slider::-webkit-slider-thumb {
-  background: var(--primary);
-}
-
-.karaoke-times {
-  color: var(--text-tertiary);
-}
-
-.karaoke-fader {
-  padding: 16px 18px;
-  border-radius: var(--radius-md);
-  background: var(--bg-hover);
-  border: 1px solid var(--border-color);
-}
-
-.karaoke-fader-label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13.5px;
-  font-weight: 700;
-  margin-bottom: 12px;
-}
-
-.karaoke-fader-label svg {
-  color: var(--primary);
-}
-
-.karaoke-fader-label b {
-  margin-left: auto;
-  color: var(--primary);
+.fp-vocal-fader b {
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+  min-width: 34px;
+  text-align: right;
 }
 
-.karaoke-fader .slider-volume {
-  background: rgba(var(--primary-rgb), 0.18);
+.fp-vocal-fader .slider-volume {
+  background: rgba(255, 255, 255, 0.22);
+  accent-color: #fff;
 }
 
-.karaoke-fader-hints {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: var(--text-tertiary);
-  margin-top: 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 600;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-glass);
+  box-shadow: var(--shadow-2);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
 }
 
-.karaoke-downloads {
-  display: flex;
-  gap: 12px;
-}
-
-.karaoke-downloads .btn-secondary {
-  text-decoration: none;
-  font-size: 13px;
-  padding: 9px 16px;
+.toast.error {
+  color: #e0405c;
 }
 
 /* ---------- YouTube holder ---------- */
@@ -2643,6 +2526,11 @@ img {
 
   .lyrics-now-playing {
     display: none;
+  }
+
+  .lyrics-overlay {
+    padding: 0 20px;
+    gap: 0;
   }
 
   .lyric-line {

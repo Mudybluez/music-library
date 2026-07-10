@@ -39,6 +39,12 @@ export interface PlayerEngine {
   sourceIndex: number;
   /** Which deck is audible — App shows this deck's iframe in video mode. */
   activeDeck: DeckKey;
+  /** Karaoke: separated stems replace the YT audio for the current track. */
+  karaokeActive: boolean;
+  vocalLevel: number;
+  activateKaraoke(vocalsUrl: string, instrumentalUrl: string): void;
+  deactivateKaraoke(): void;
+  setVocalLevel(v: number): void;
   playContext(list: Track[], index: number): void;
   enqueueNext(track: Track): void;
   enqueueLast(track: Track): void;
@@ -78,8 +84,13 @@ export function usePlayerEngine(
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState<RepeatMode>('off');
   const [activeDeck, setActiveDeck] = useState<DeckKey>('a');
+  const [karaokeActive, setKaraokeActive] = useState(false);
+  const [vocalLevel, setVocalLevelState] = useState(0.15);
 
   const decksRef = useRef<{ a: YTPlayer | null; b: YTPlayer | null }>({ a: null, b: null });
+  // Karaoke stem elements (vocal + instrumental), created lazily.
+  const stemsRef = useRef<{ vocal: HTMLAudioElement; inst: HTMLAudioElement } | null>(null);
+  const karaokeActiveRef = useRef(false);
   const readyRef = useRef<{ a: boolean; b: boolean }>({ a: false, b: false });
   const activeDeckRef = useRef<DeckKey>('a');
   const rampTimerRef = useRef<number | null>(null);
@@ -145,8 +156,76 @@ export function usePlayerEngine(
     advancedFromRef.current = null;
   }
 
+  // ---- Karaoke stems ----
+
+  function ensureStems() {
+    if (!stemsRef.current) {
+      const vocal = new Audio();
+      const inst = new Audio();
+      vocal.preload = 'auto';
+      inst.preload = 'auto';
+      inst.onended = () => {
+        if (karaokeActiveRef.current) {
+          vocal.pause();
+          handleEnded();
+        }
+      };
+      stemsRef.current = { vocal, inst };
+    }
+    return stemsRef.current;
+  }
+
+  function stopKaraoke() {
+    if (!karaokeActiveRef.current) return;
+    const stems = stemsRef.current;
+    stems?.vocal.pause();
+    stems?.inst.pause();
+    karaokeActiveRef.current = false;
+    setKaraokeActive(false);
+  }
+
+  function activateKaraoke(vocalsUrl: string, instrumentalUrl: string) {
+    const player = activePlayer();
+    const stems = ensureStems();
+    const position = player && readyRef.current[activeDeckRef.current] ? player.getCurrentTime() : 0;
+
+    cancelRamp();
+    player?.pauseVideo();
+    decksRef.current[standbyKey()]?.pauseVideo();
+
+    stems.vocal.src = vocalsUrl;
+    stems.inst.src = instrumentalUrl;
+    stems.vocal.currentTime = position;
+    stems.inst.currentTime = position;
+    stems.inst.volume = stateRef.current.muted ? 0 : stateRef.current.volume;
+    stems.vocal.volume = stateRef.current.muted ? 0 : stateRef.current.volume * vocalLevel;
+
+    karaokeActiveRef.current = true;
+    setKaraokeActive(true);
+
+    // Entering karaoke always starts singing from the current position.
+    void Promise.all([stems.inst.play(), stems.vocal.play()])
+      .then(() => setIsPlaying(true))
+      .catch(() => setIsPlaying(false));
+  }
+
+  function deactivateKaraoke() {
+    if (!karaokeActiveRef.current) return;
+    const stems = stemsRef.current;
+    const position = stems?.inst.currentTime ?? 0;
+    const wasPlaying = stateRef.current.isPlaying;
+    stopKaraoke();
+    const player = activePlayer();
+    if (player && readyRef.current[activeDeckRef.current]) {
+      player.seekTo(position, true);
+      player.setVolume(effectiveVolume());
+      if (wasPlaying) player.playVideo();
+    }
+  }
+
   /** Plain (non-mixed) start on the active deck. */
   function startTrack(track: Track, play: boolean) {
+    stopKaraoke(); // stems belong to the previous track
     announce(track);
     const player = activePlayer();
     if (!player || !readyRef.current[activeDeckRef.current]) return;
@@ -166,6 +245,7 @@ export function usePlayerEngine(
 
   /** DJ transition: overlap the outgoing and incoming decks. */
   function crossfadeTo(track: Track) {
+    stopKaraoke();
     const outKey = activeDeckRef.current;
     const inKey = standbyKey();
     const outgoing = decksRef.current[outKey];
@@ -197,6 +277,7 @@ export function usePlayerEngine(
   /** Smooth single-deck handover: fade the current track out, then the
    *  next one in — no overlap. */
   function fadeTo(track: Track) {
+    stopKaraoke();
     const player = activePlayer();
     if (!player || !readyRef.current[activeDeckRef.current]) {
       startTrack(track, true);
@@ -312,8 +393,12 @@ export function usePlayerEngine(
           },
         }) as YTPlayer;
 
+      // Deck B is created with the same cued video: a YT player constructed
+      // WITHOUT a videoId may never fire onReady, which left the deck
+      // permanently "not ready" — crossfades then fell back to an instant
+      // cut instead of mixing.
       decksRef.current.a = mkDeck('a', stateRef.current.current?.id);
-      decksRef.current.b = mkDeck('b');
+      decksRef.current.b = mkDeck('b', stateRef.current.current?.id);
     };
 
     if ((window as any).YT?.Player) {
@@ -338,8 +423,18 @@ export function usePlayerEngine(
   // ---- Time polling + crossfade early-advance ----
   useEffect(() => {
     const timer = window.setInterval(() => {
+      if (!stateRef.current.isPlaying) return;
+      // Karaoke: the stems are the source of truth for time/duration.
+      if (karaokeActiveRef.current) {
+        const inst = stemsRef.current?.inst;
+        if (inst) {
+          setCurrentTime(inst.currentTime);
+          if (inst.duration && Number.isFinite(inst.duration)) setDuration(inst.duration);
+        }
+        return; // no crossfade early-advance while singing
+      }
       const player = activePlayer();
-      if (!player || !readyRef.current[activeDeckRef.current] || !stateRef.current.isPlaying) return;
+      if (!player || !readyRef.current[activeDeckRef.current]) return;
       const time = player.getCurrentTime();
       const dur = player.getDuration();
       setCurrentTime(time);
@@ -366,13 +461,18 @@ export function usePlayerEngine(
 
   // Keep the audible deck's volume in sync when not mid-ramp.
   useEffect(() => {
+    if (karaokeActiveRef.current && stemsRef.current) {
+      stemsRef.current.inst.volume = muted ? 0 : volume;
+      stemsRef.current.vocal.volume = muted ? 0 : volume * vocalLevel;
+      return;
+    }
     if (rampTimerRef.current === null) {
       const player = activePlayer();
       if (player && readyRef.current[activeDeckRef.current]) {
         player.setVolume(muted ? 0 : Math.round(volume * 100));
       }
     }
-  }, [volume, muted, activeDeck]);
+  }, [volume, muted, activeDeck, vocalLevel, karaokeActive]);
 
   return {
     current,
@@ -387,6 +487,16 @@ export function usePlayerEngine(
     sourceList,
     sourceIndex,
     activeDeck,
+    karaokeActive,
+    vocalLevel,
+    activateKaraoke,
+    deactivateKaraoke,
+    setVocalLevel(v) {
+      setVocalLevelState(v);
+      if (karaokeActiveRef.current && stemsRef.current) {
+        stemsRef.current.vocal.volume = stateRef.current.muted ? 0 : stateRef.current.volume * v;
+      }
+    },
     playContext(list, index) {
       setSourceList(list);
       setSourceIndex(index);
@@ -428,6 +538,18 @@ export function usePlayerEngine(
       transition(list[prevIdx], true);
     },
     togglePlay() {
+      if (karaokeActiveRef.current && stemsRef.current) {
+        const { vocal, inst } = stemsRef.current;
+        if (stateRef.current.isPlaying) {
+          vocal.pause();
+          inst.pause();
+          setIsPlaying(false);
+        } else {
+          vocal.currentTime = inst.currentTime;
+          void Promise.all([inst.play(), vocal.play()]).then(() => setIsPlaying(true));
+        }
+        return;
+      }
       const player = activePlayer();
       if (!player || !readyRef.current[activeDeckRef.current]) return;
       if (stateRef.current.isPlaying) {
@@ -444,6 +566,11 @@ export function usePlayerEngine(
     },
     seek(seconds) {
       setCurrentTime(seconds);
+      if (karaokeActiveRef.current && stemsRef.current) {
+        stemsRef.current.inst.currentTime = seconds;
+        stemsRef.current.vocal.currentTime = seconds;
+        return;
+      }
       activePlayer()?.seekTo(seconds, true);
     },
     setVolume(v) {

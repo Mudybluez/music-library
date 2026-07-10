@@ -10,9 +10,11 @@ import {
   removeTrack,
   saveTrack,
   searchTracks,
+  separateTrackByUrl,
   setAuthToken,
   setUnauthorizedHandler,
 } from './api';
+import { getAiStaticBase } from './config';
 import { AuthModal, type AuthMode } from './components/AuthModal';
 import { ContextMenu, type MenuItem } from './components/ContextMenu';
 import { FullPlayer } from './components/FullPlayer';
@@ -57,7 +59,6 @@ import {
 } from './types';
 import { Browse } from './views/Browse';
 import { DetailView } from './views/DetailView';
-import { KaraokeView } from './views/KaraokeView';
 import { LibraryView, type LibrarySegment } from './views/LibraryView';
 import { ListenNow } from './views/ListenNow';
 import { SearchView } from './views/SearchView';
@@ -148,6 +149,11 @@ function App() {
   // ---- Live lyrics (LRCLIB) for tracks without bundled lyrics ----
   const [lyricsMap, setLyricsMap] = useState<Record<string, LyricLine[]>>({});
 
+  // ---- Karaoke (per-track stem separation, cached) ----
+  const [karaokeLoading, setKaraokeLoading] = useState(false);
+  const [karaokeError, setKaraokeError] = useState('');
+  const stemsCacheRef = useRef<Record<string, { vocalsUrl: string; instrumentalUrl: string }>>({});
+
   // ---- Palette (dynamic blurred background from cover art) ----
   const [palette, setPalette] = useState<Palette>({ start: '#863bff', end: '#47bfff' });
   const currentId = engine.current?.id ?? null;
@@ -188,6 +194,43 @@ function App() {
       ? engine.current
       : { ...engine.current, lyrics: lyricsMap[engine.current.id] }
     : null;
+
+  /** Toggle karaoke for the CURRENT track: separate its audio server-side
+   *  (cached per track), then swap playback to the stems in place. */
+  const toggleKaraoke = async () => {
+    if (engine.karaokeActive) {
+      engine.deactivateKaraoke();
+      return;
+    }
+    const track = engineRef.current.current;
+    if (!track || karaokeLoading) return;
+    setKaraokeError('');
+
+    const cached = stemsCacheRef.current[track.id];
+    if (cached) {
+      engine.activateKaraoke(cached.vocalsUrl, cached.instrumentalUrl);
+      return;
+    }
+
+    setKaraokeLoading(true);
+    try {
+      const result = await separateTrackByUrl(track.url);
+      const base = getAiStaticBase();
+      const stems = {
+        vocalsUrl: `${base}${result.vocalsUrl}`,
+        instrumentalUrl: `${base}${result.instrumentalUrl}`,
+      };
+      stemsCacheRef.current[track.id] = stems;
+      // Only engage if the same track is still playing after the wait.
+      if (engineRef.current.current?.id === track.id) {
+        engine.activateKaraoke(stems.vocalsUrl, stems.instrumentalUrl);
+      }
+    } catch (err) {
+      setKaraokeError(err instanceof Error ? err.message : 'Karaoke separation failed');
+    } finally {
+      setKaraokeLoading(false);
+    }
+  };
 
   // ---- Bootstrapping ----
   useEffect(() => {
@@ -382,14 +425,6 @@ function App() {
         return <ListenNow curated={curated} recents={recents} actions={actions} onOpenAlbum={openAlbumGroup} />;
       case 'browse':
         return <Browse tiles={GENRE_TILES} onOpenGenre={openGenre} />;
-      case 'karaoke':
-        return (
-          <KaraokeView
-            onBeforePlay={() => {
-              if (engineRef.current.isPlaying) engineRef.current.togglePlay();
-            }}
-          />
-        );
       case 'search':
         return (
           <SearchView
@@ -526,9 +561,11 @@ function App() {
           queueOpen={queueOpen}
           lyricsOpen={lyricsOpen}
           videoOn={videoOn}
+          karaokeLoading={karaokeLoading}
           onToggleQueue={() => setQueueOpen((o) => !o)}
           onToggleLyrics={() => setLyricsOpen((o) => !o)}
           onToggleVideo={() => setVideoOn((o) => !o)}
+          onToggleKaraoke={() => void toggleKaraoke()}
           onExpand={() => setFullOpen(true)}
         />
         <main className="content" ref={contentRef}>
@@ -549,12 +586,20 @@ function App() {
         palette={palette}
         saved={engine.current ? savedIds.has(engine.current.id) : false}
         videoOn={videoOn}
+        karaokeLoading={karaokeLoading}
         onToggleSave={() => engine.current && toggleSave(engine.current)}
         onClose={() => setFullOpen(false)}
         onOpenQueue={() => setQueueOpen(true)}
         onOpenLyrics={() => setLyricsOpen(true)}
         onToggleVideo={() => setVideoOn((o) => !o)}
+        onToggleKaraoke={() => void toggleKaraoke()}
       />
+
+      {karaokeError && (
+        <div className="toast error" role="alert" onClick={() => setKaraokeError('')}>
+          {karaokeError}
+        </div>
+      )}
 
       <LyricsOverlay
         open={lyricsOpen}

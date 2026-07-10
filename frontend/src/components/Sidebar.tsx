@@ -4,7 +4,6 @@ import {
   IconBrowse,
   IconLibrary,
   IconListen,
-  IconMic,
   IconNote,
   IconPlus,
   IconSearch,
@@ -76,7 +75,6 @@ export function Sidebar({
       <nav className="side-section">
         {navItem({ name: 'listen' }, 'Listen Now', <IconListen size={19} />, (v) => v.name === 'listen')}
         {navItem({ name: 'browse' }, 'Browse', <IconBrowse size={19} />, (v) => v.name === 'browse' || v.name === 'genre')}
-        {navItem({ name: 'karaoke' }, 'Karaoke', <IconMic size={19} />, (v) => v.name === 'karaoke')}
       </nav>
 
       <div className="side-label">Library</div>
