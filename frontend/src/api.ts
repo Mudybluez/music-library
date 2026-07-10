@@ -120,6 +120,33 @@ export function fetchPlaylistTracks(playlistId: number): Promise<PlaylistTrackRo
   return request<PlaylistTrackRow[]>(`${getApiUrl('library')}/playlists/${playlistId}/tracks`);
 }
 
+// ---- AI audio (karaoke stem separation) ----
+
+export interface SeparationResult {
+  vocalsUrl: string;
+  instrumentalUrl: string;
+}
+
+export async function separateTrack(file: File): Promise<SeparationResult> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${getApiUrl('ai')}/separate`, { method: 'POST', body: form });
+  let data: unknown = null;
+  try {
+    data = await res.json();
+  } catch {
+    /* non-JSON body */
+  }
+  if (!res.ok) {
+    const message =
+      data && typeof data === 'object' && 'detail' in data
+        ? String((data as { detail: unknown }).detail)
+        : `Separation failed (${res.status})`;
+    throw new Error(message);
+  }
+  return data as SeparationResult;
+}
+
 export function addTrackToPlaylist(playlistId: number, track: Track): Promise<PlaylistTrackRow> {
   return request<PlaylistTrackRow>(`${getApiUrl('library')}/playlists/${playlistId}/tracks`, {
     method: 'POST',

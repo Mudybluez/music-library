@@ -90,6 +90,7 @@ export type ViewName =
   | 'browse'
   | 'library'
   | 'search'
+  | 'karaoke'
   | 'album'
   | 'artist'
   | 'playlist'

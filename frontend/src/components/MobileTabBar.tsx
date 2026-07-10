@@ -1,4 +1,4 @@
-import { IconBrowse, IconLibrary, IconListen, IconSearch } from '../icons';
+import { IconBrowse, IconLibrary, IconListen, IconMic, IconSearch } from '../icons';
 import type { ViewState } from '../types';
 
 interface MobileTabBarProps {
@@ -29,6 +29,7 @@ export function MobileTabBar({ view, onNavigate }: MobileTabBarProps) {
         <IconLibrary size={22} />,
         view.name === 'library' || view.name === 'playlist'
       )}
+      {tab({ name: 'karaoke' }, 'Karaoke', <IconMic size={22} />, view.name === 'karaoke')}
       {tab({ name: 'search' }, 'Search', <IconSearch size={22} />, view.name === 'search')}
     </nav>
   );
