@@ -1,16 +1,20 @@
-// Playback engine: wraps the YouTube IFrame player and owns the playback
-// model — source context, user "Up Next" queue, shuffle, repeat, autoplay
-// and the volume-ramp crossfade between tracks.
+// Playback engine: owns the playback model — source context, user "Up Next"
+// queue, shuffle, repeat, autoplay — on top of TWO YouTube IFrame players
+// (deck A / deck B). Track changes with crossfade enabled are mixed like a
+// DJ transition: the next track starts on the standby deck at zero volume
+// while the current one keeps playing, and an equal-power gain ramp swaps
+// them over the configured duration.
 
 import { useEffect, useRef, useState } from 'react';
 import type { AppSettings, RepeatMode, Track } from '../types';
 
 const POLL_MS = 250;
-const RAMP_STEP_MS = 60;
+const RAMP_STEP_MS = 50;
 
 interface YTPlayer {
   playVideo(): void;
   pauseVideo(): void;
+  stopVideo(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   loadVideoById(opts: { videoId: string; startSeconds?: number }): void;
   cueVideoById(opts: { videoId: string; startSeconds?: number }): void;
@@ -18,6 +22,8 @@ interface YTPlayer {
   getCurrentTime(): number;
   getDuration(): number;
 }
+
+type DeckKey = 'a' | 'b';
 
 export interface PlayerEngine {
   current: Track | null;
@@ -31,6 +37,8 @@ export interface PlayerEngine {
   upNext: Track[];
   sourceList: Track[];
   sourceIndex: number;
+  /** Which deck is audible — App shows this deck's iframe in video mode. */
+  activeDeck: DeckKey;
   playContext(list: Track[], index: number): void;
   enqueueNext(track: Track): void;
   enqueueLast(track: Track): void;
@@ -69,9 +77,11 @@ export function usePlayerEngine(
   const [muted, setMuted] = useState(false);
   const [shuffle, setShuffle] = useState(false);
   const [repeat, setRepeat] = useState<RepeatMode>('off');
+  const [activeDeck, setActiveDeck] = useState<DeckKey>('a');
 
-  const playerRef = useRef<YTPlayer | null>(null);
-  const readyRef = useRef(false);
+  const decksRef = useRef<{ a: YTPlayer | null; b: YTPlayer | null }>({ a: null, b: null });
+  const readyRef = useRef<{ a: boolean; b: boolean }>({ a: false, b: false });
+  const activeDeckRef = useRef<DeckKey>('a');
   const rampTimerRef = useRef<number | null>(null);
   // Track id we already auto-advanced from (crossfade early-advance guard).
   const advancedFromRef = useRef<string | null>(null);
@@ -96,6 +106,9 @@ export function usePlayerEngine(
   const effectiveVolume = () =>
     stateRef.current.muted ? 0 : Math.round(stateRef.current.volume * 100);
 
+  const activePlayer = () => decksRef.current[activeDeckRef.current];
+  const standbyKey = (): DeckKey => (activeDeckRef.current === 'a' ? 'b' : 'a');
+
   function cancelRamp() {
     if (rampTimerRef.current !== null) {
       window.clearInterval(rampTimerRef.current);
@@ -103,20 +116,21 @@ export function usePlayerEngine(
     }
   }
 
-  function rampVolume(from: number, to: number, ms: number, done?: () => void) {
+  /**
+   * Equal-power crossfade ramp: fades `incoming` from 0 to the user volume
+   * while `outgoing` (when present) fades to 0, then runs `done`.
+   */
+  function ramp(incoming: YTPlayer | null, outgoing: YTPlayer | null, ms: number, done?: () => void) {
     cancelRamp();
-    const player = playerRef.current;
-    if (!player) {
-      done?.();
-      return;
-    }
     const steps = Math.max(1, Math.round(ms / RAMP_STEP_MS));
     let step = 0;
-    player.setVolume(from);
     rampTimerRef.current = window.setInterval(() => {
       step++;
-      const v = from + ((to - from) * step) / steps;
-      player.setVolume(Math.max(0, Math.min(100, v)));
+      const t = Math.min(1, step / steps);
+      const target = effectiveVolume();
+      // Equal-power curves keep the perceived loudness flat mid-transition.
+      incoming?.setVolume(Math.round(target * Math.sin((t * Math.PI) / 2)));
+      outgoing?.setVolume(Math.round(target * Math.cos((t * Math.PI) / 2)));
       if (step >= steps) {
         cancelRamp();
         done?.();
@@ -124,46 +138,76 @@ export function usePlayerEngine(
     }, RAMP_STEP_MS);
   }
 
-  function startTrack(track: Track, play: boolean) {
-    const player = playerRef.current;
+  function announce(track: Track) {
     setCurrent(track);
     setCurrentTime(0);
     setDuration(parseDuration(track.duration));
     advancedFromRef.current = null;
+  }
 
-    if (!player || !readyRef.current) return;
-
-    const { settings: st, isPlaying: playing } = stateRef.current;
-    const doLoad = () => {
-      if (play) {
-        player.loadVideoById({ videoId: track.id, startSeconds: 0 });
-        if (st.crossfade) {
-          rampVolume(0, effectiveVolume(), Math.min(2500, (st.crossfadeSeconds * 1000) / 2));
-        } else {
-          player.setVolume(effectiveVolume());
-        }
-        setIsPlaying(true);
-      } else {
-        player.cueVideoById({ videoId: track.id, startSeconds: 0 });
-        setIsPlaying(false);
-      }
-    };
-
-    if (play && st.crossfade && playing) {
-      rampVolume(effectiveVolume(), 0, Math.min(1200, (st.crossfadeSeconds * 1000) / 3), doLoad);
+  /** Plain (non-mixed) start on the active deck. */
+  function startTrack(track: Track, play: boolean) {
+    announce(track);
+    const player = activePlayer();
+    if (!player || !readyRef.current[activeDeckRef.current]) return;
+    cancelRamp();
+    // Silence whatever the standby deck may be doing.
+    decksRef.current[standbyKey()]?.pauseVideo();
+    if (play) {
+      player.loadVideoById({ videoId: track.id, startSeconds: 0 });
+      player.setVolume(effectiveVolume());
+      setIsPlaying(true);
+      onTrackStartRef.current?.(track);
     } else {
-      cancelRamp();
-      doLoad();
+      player.cueVideoById({ videoId: track.id, startSeconds: 0 });
+      setIsPlaying(false);
+    }
+  }
+
+  /** DJ transition: overlap the outgoing and incoming decks. */
+  function crossfadeTo(track: Track) {
+    const outKey = activeDeckRef.current;
+    const inKey = standbyKey();
+    const outgoing = decksRef.current[outKey];
+    const incoming = decksRef.current[inKey];
+    if (!incoming || !readyRef.current[inKey]) {
+      startTrack(track, true);
+      return;
     }
 
-    if (play) onTrackStartRef.current?.(track);
+    announce(track);
+    // The incoming deck becomes the audible one immediately: polling and
+    // seek/volume controls follow it while the old deck fades out under it.
+    activeDeckRef.current = inKey;
+    setActiveDeck(inKey);
+
+    incoming.setVolume(0);
+    incoming.loadVideoById({ videoId: track.id, startSeconds: 0 });
+    setIsPlaying(true);
+
+    const ms = Math.max(1000, stateRef.current.settings.crossfadeSeconds * 1000);
+    ramp(incoming, outgoing, ms, () => {
+      outgoing?.pauseVideo();
+      outgoing?.setVolume(effectiveVolume());
+    });
+
+    onTrackStartRef.current?.(track);
+  }
+
+  /** Route a track change through the DJ mixer when it makes sense. */
+  function transition(track: Track, play: boolean) {
+    const { settings: st, isPlaying: playing } = stateRef.current;
+    if (play && st.crossfade && playing && readyRef.current[standbyKey()]) {
+      crossfadeTo(track);
+    } else {
+      startTrack(track, play);
+    }
   }
 
   function pickNextIndex(manual: boolean): number | null {
     const { sourceList: list, sourceIndex: idx, shuffle: sh, repeat: rp } = stateRef.current;
     if (!list.length) return null;
     if (sh) {
-      // Random index different from the current one.
       if (list.length === 1) return rp === 'all' || manual ? 0 : null;
       let n = idx;
       while (n === idx) n = Math.floor(Math.random() * list.length);
@@ -180,24 +224,24 @@ export function usePlayerEngine(
     if (queue.length) {
       const [head, ...rest] = queue;
       setUpNext(rest);
-      startTrack(head, true);
+      transition(head, true);
       return;
     }
     const nextIdx = pickNextIndex(manual);
     if (nextIdx === null) {
       setIsPlaying(false);
-      playerRef.current?.pauseVideo();
+      activePlayer()?.pauseVideo();
       return;
     }
     setSourceIndex(nextIdx);
-    startTrack(list[nextIdx], true);
+    transition(list[nextIdx], true);
   }
 
   function handleEnded() {
     const { repeat: rp, settings: st } = stateRef.current;
     if (rp === 'one') {
-      playerRef.current?.seekTo(0, true);
-      playerRef.current?.playVideo();
+      activePlayer()?.seekTo(0, true);
+      activePlayer()?.playVideo();
       return;
     }
     if (st.autoplayNext || rp === 'all') {
@@ -207,37 +251,46 @@ export function usePlayerEngine(
     }
   }
 
-  // ---- YouTube IFrame bootstrap ----
+  // ---- YouTube IFrame bootstrap (two decks) ----
   useEffect(() => {
     const init = () => {
-      if (playerRef.current) return;
       const YT = (window as any).YT;
-      if (!YT?.Player) return;
-      playerRef.current = new YT.Player('youtube-player', {
-        height: '100%',
-        width: '100%',
-        videoId: stateRef.current.current?.id,
-        playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1 },
-        events: {
-          onReady: (event: { target: YTPlayer }) => {
-            readyRef.current = true;
-            event.target.setVolume(effectiveVolume());
-            const d = event.target.getDuration();
-            if (d) setDuration(d);
+      if (!YT?.Player || decksRef.current.a) return;
+
+      const mkDeck = (key: DeckKey, videoId?: string) =>
+        new YT.Player(`youtube-player-${key}`, {
+          height: '100%',
+          width: '100%',
+          videoId,
+          playerVars: { autoplay: 0, controls: 0, disablekb: 1, fs: 0, rel: 0, modestbranding: 1 },
+          events: {
+            onReady: (event: { target: YTPlayer }) => {
+              readyRef.current[key] = true;
+              event.target.setVolume(effectiveVolume());
+              if (key === 'a') {
+                const d = event.target.getDuration();
+                if (d) setDuration(d);
+              }
+            },
+            onStateChange: (event: { data: number; target: YTPlayer }) => {
+              // Only the audible deck drives UI state; the fading deck's
+              // pause/end events must not flip isPlaying or re-advance.
+              if (key !== activeDeckRef.current) return;
+              if (event.data === 1) {
+                setIsPlaying(true);
+                const d = event.target.getDuration();
+                if (d) setDuration(d);
+              } else if (event.data === 0) {
+                handleEnded();
+              } else if (event.data === 2) {
+                setIsPlaying(false);
+              }
+            },
           },
-          onStateChange: (event: { data: number; target: YTPlayer }) => {
-            if (event.data === 1) {
-              setIsPlaying(true);
-              const d = event.target.getDuration();
-              if (d) setDuration(d);
-            } else if (event.data === 0) {
-              handleEnded();
-            } else if (event.data === 2) {
-              setIsPlaying(false);
-            }
-          },
-        },
-      }) as YTPlayer;
+        }) as YTPlayer;
+
+      decksRef.current.a = mkDeck('a', stateRef.current.current?.id);
+      decksRef.current.b = mkDeck('b');
     };
 
     if ((window as any).YT?.Player) {
@@ -255,20 +308,21 @@ export function usePlayerEngine(
       prev?.();
       init();
     };
-    // The YT player instance is intentionally kept for the app lifetime —
-    // destroying it would reload the iframe on every remount.
+    // Both YT player instances are intentionally kept for the app lifetime —
+    // destroying them would reload the iframes on every remount.
   }, []);
 
   // ---- Time polling + crossfade early-advance ----
   useEffect(() => {
     const timer = window.setInterval(() => {
-      const player = playerRef.current;
-      if (!player || !readyRef.current || !stateRef.current.isPlaying) return;
+      const player = activePlayer();
+      if (!player || !readyRef.current[activeDeckRef.current] || !stateRef.current.isPlaying) return;
       const time = player.getCurrentTime();
       const dur = player.getDuration();
       setCurrentTime(time);
       if (dur) setDuration(dur);
 
+      // Start the DJ mix before the outgoing track ends so the decks overlap.
       const { settings: st, repeat: rp, current: cur } = stateRef.current;
       if (
         st.crossfade &&
@@ -286,12 +340,15 @@ export function usePlayerEngine(
     return () => window.clearInterval(timer);
   }, []);
 
-  // Keep player volume in sync when not ramping.
+  // Keep the audible deck's volume in sync when not mid-ramp.
   useEffect(() => {
-    if (rampTimerRef.current === null && playerRef.current && readyRef.current) {
-      playerRef.current.setVolume(muted ? 0 : Math.round(volume * 100));
+    if (rampTimerRef.current === null) {
+      const player = activePlayer();
+      if (player && readyRef.current[activeDeckRef.current]) {
+        player.setVolume(muted ? 0 : Math.round(volume * 100));
+      }
     }
-  }, [volume, muted]);
+  }, [volume, muted, activeDeck]);
 
   return {
     current,
@@ -305,11 +362,12 @@ export function usePlayerEngine(
     upNext,
     sourceList,
     sourceIndex,
+    activeDeck,
     playContext(list, index) {
       setSourceList(list);
       setSourceIndex(index);
       const track = list[index];
-      if (track) startTrack(track, true);
+      if (track) transition(track, true);
     },
     enqueueNext(track) {
       setUpNext((q) => [track, ...q]);
@@ -327,13 +385,13 @@ export function usePlayerEngine(
       const track = stateRef.current.upNext[index];
       if (!track) return;
       setUpNext((q) => q.slice(index + 1));
-      startTrack(track, true);
+      transition(track, true);
     },
     next() {
       advance(true);
     },
     prev() {
-      const player = playerRef.current;
+      const player = activePlayer();
       if (stateRef.current.isPlaying && player && player.getCurrentTime() > 3) {
         player.seekTo(0, true);
         setCurrentTime(0);
@@ -343,12 +401,14 @@ export function usePlayerEngine(
       if (!list.length) return;
       const prevIdx = (idx - 1 + list.length) % list.length;
       setSourceIndex(prevIdx);
-      startTrack(list[prevIdx], true);
+      transition(list[prevIdx], true);
     },
     togglePlay() {
-      const player = playerRef.current;
-      if (!player || !readyRef.current) return;
+      const player = activePlayer();
+      if (!player || !readyRef.current[activeDeckRef.current]) return;
       if (stateRef.current.isPlaying) {
+        cancelRamp();
+        decksRef.current[standbyKey()]?.pauseVideo();
         player.pauseVideo();
         setIsPlaying(false);
       } else {
@@ -360,7 +420,7 @@ export function usePlayerEngine(
     },
     seek(seconds) {
       setCurrentTime(seconds);
-      playerRef.current?.seekTo(seconds, true);
+      activePlayer()?.seekTo(seconds, true);
     },
     setVolume(v) {
       setVolumeState(v);

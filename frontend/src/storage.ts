@@ -2,14 +2,16 @@
 
 import type { AppSettings, Track } from './types';
 
-const SETTINGS_KEY = 'km_settings_v1';
+// v2: DJ crossfade became on-by-default — key bumped so previously
+// persisted defaults don't pin the old value.
+const SETTINGS_KEY = 'km_settings_v2';
 const RECENTS_KEY = 'km_recents_v1';
 const RECENTS_CAP = 20;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'auto',
   autoplayNext: true,
-  crossfade: false,
+  crossfade: true,
   crossfadeSeconds: 6,
   visualizer: true,
 };
