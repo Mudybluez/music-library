@@ -127,10 +127,7 @@ export interface SeparationResult {
   instrumentalUrl: string;
 }
 
-export async function separateTrack(file: File): Promise<SeparationResult> {
-  const form = new FormData();
-  form.append('file', file);
-  const res = await fetch(`${getApiUrl('ai')}/separate`, { method: 'POST', body: form });
+async function parseSeparation(res: Response): Promise<SeparationResult> {
   let data: unknown = null;
   try {
     data = await res.json();
@@ -145,6 +142,20 @@ export async function separateTrack(file: File): Promise<SeparationResult> {
     throw new Error(message);
   }
   return data as SeparationResult;
+}
+
+export async function separateTrack(file: File): Promise<SeparationResult> {
+  const form = new FormData();
+  form.append('file', file);
+  return parseSeparation(await fetch(`${getApiUrl('ai')}/separate`, { method: 'POST', body: form }));
+}
+
+/** Separate the currently playing track by its source URL (server-side
+ *  download + DSP — can take ~30-60 s for a full song). */
+export async function separateTrackByUrl(url: string): Promise<SeparationResult> {
+  return parseSeparation(
+    await fetch(`${getApiUrl('ai')}/separate?url=${encodeURIComponent(url)}`, { method: 'POST' })
+  );
 }
 
 export function addTrackToPlaylist(playlistId: number, track: Track): Promise<PlaylistTrackRow> {

@@ -3,6 +3,7 @@
 
 import {
   IconLyrics,
+  IconMic,
   IconMute,
   IconNext,
   IconNote,
@@ -30,9 +31,11 @@ interface PlayerLCDProps {
   queueOpen: boolean;
   lyricsOpen: boolean;
   videoOn: boolean;
+  karaokeLoading: boolean;
   onToggleQueue(): void;
   onToggleLyrics(): void;
   onToggleVideo(): void;
+  onToggleKaraoke(): void;
   onExpand(): void;
 }
 
@@ -41,9 +44,11 @@ export function PlayerLCD({
   queueOpen,
   lyricsOpen,
   videoOn,
+  karaokeLoading,
   onToggleQueue,
   onToggleLyrics,
   onToggleVideo,
+  onToggleKaraoke,
   onExpand,
 }: PlayerLCDProps) {
   const t = engine.current;
@@ -133,6 +138,34 @@ export function PlayerLCD({
           onChange={(e) => engine.setVolume(parseFloat(e.target.value))}
           aria-label="Volume"
         />
+        <button
+          className={`icon-btn karaoke-btn ${engine.karaokeActive ? 'is-active' : ''} ${karaokeLoading ? 'loading' : ''}`}
+          onClick={onToggleKaraoke}
+          disabled={karaokeLoading || !t}
+          aria-label={engine.karaokeActive ? 'Turn karaoke off' : 'Karaoke mode'}
+          title={
+            karaokeLoading
+              ? 'Separating vocals…'
+              : engine.karaokeActive
+                ? 'Turn karaoke off'
+                : 'Karaoke: remove vocals from this song'
+          }
+        >
+          <IconMic size={18} />
+        </button>
+        {engine.karaokeActive && (
+          <input
+            className="slider-volume vocal-slider"
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={engine.vocalLevel}
+            onChange={(e) => engine.setVocalLevel(parseFloat(e.target.value))}
+            aria-label="Vocal level"
+            title={`Vocals: ${Math.round(engine.vocalLevel * 100)}%`}
+          />
+        )}
         <button
           className={`icon-btn ${lyricsOpen ? 'is-active' : ''}`}
           onClick={onToggleLyrics}

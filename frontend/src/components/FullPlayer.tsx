@@ -5,6 +5,7 @@ import {
   IconHeart,
   IconHeartFill,
   IconLyrics,
+  IconMic,
   IconMute,
   IconNext,
   IconPause,
@@ -33,11 +34,13 @@ interface FullPlayerProps {
   palette: Palette;
   saved: boolean;
   videoOn: boolean;
+  karaokeLoading: boolean;
   onToggleSave(): void;
   onClose(): void;
   onOpenQueue(): void;
   onOpenLyrics(): void;
   onToggleVideo(): void;
+  onToggleKaraoke(): void;
 }
 
 export function FullPlayer({
@@ -46,11 +49,13 @@ export function FullPlayer({
   palette,
   saved,
   videoOn,
+  karaokeLoading,
   onToggleSave,
   onClose,
   onOpenQueue,
   onOpenLyrics,
   onToggleVideo,
+  onToggleKaraoke,
 }: FullPlayerProps) {
   const t = engine.current;
 
@@ -148,7 +153,33 @@ export function FullPlayer({
             />
           </div>
 
+          {engine.karaokeActive && (
+            <div className="fp-vocal-fader">
+              <IconMic size={16} />
+              <input
+                type="range"
+                className="slider-volume wide"
+                min={0}
+                max={1}
+                step={0.05}
+                value={engine.vocalLevel}
+                onChange={(e) => engine.setVocalLevel(parseFloat(e.target.value))}
+                aria-label="Vocal level"
+              />
+              <b>{Math.round(engine.vocalLevel * 100)}%</b>
+            </div>
+          )}
+
           <div className="fp-actions">
+            <button
+              className={`icon-btn karaoke-btn ${engine.karaokeActive ? 'is-active' : ''} ${karaokeLoading ? 'loading' : ''}`}
+              onClick={onToggleKaraoke}
+              disabled={karaokeLoading}
+              aria-label={engine.karaokeActive ? 'Turn karaoke off' : 'Karaoke mode'}
+              title={karaokeLoading ? 'Separating vocals…' : engine.karaokeActive ? 'Turn karaoke off' : 'Karaoke: remove vocals'}
+            >
+              <IconMic size={21} />
+            </button>
             <button className="icon-btn" onClick={onOpenLyrics} aria-label="Lyrics" title="Lyrics">
               <IconLyrics size={21} />
             </button>
