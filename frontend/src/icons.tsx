@@ -64,6 +64,10 @@ export const IconCheck = make('M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z
 export const IconNote = make('M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z');
 export const IconPlaylistAdd = make('M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z');
 export const IconLogout = make('M10 17v-2H3V9h7V7l5 5-5 5zm2-14a9 9 0 1 1 0 18v-2a7 7 0 1 0 0-14V3z');
+export const IconMic = make(
+  'M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z'
+);
+export const IconDownload = make('M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5v-2z');
 export const IconEye = make(
   'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'
 );

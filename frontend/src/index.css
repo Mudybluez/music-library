@@ -2215,6 +2215,187 @@ img {
   margin-bottom: 10px;
 }
 
+/* ---------- Karaoke Studio ---------- */
+
+.karaoke-drop {
+  max-width: 560px;
+  padding: 52px 40px;
+  text-align: center;
+  cursor: pointer;
+  border-style: dashed;
+  border-width: 2px;
+  border-color: var(--border-color);
+  transition: var(--transition-fast);
+}
+
+.karaoke-drop:hover,
+.karaoke-drop.drag-over {
+  border-color: rgba(var(--primary-rgb), 0.55);
+  background: rgba(var(--primary-rgb), 0.06);
+}
+
+.karaoke-drop-icon,
+.karaoke-pulse {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  margin: 0 auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  box-shadow: 0 10px 30px rgba(var(--primary-rgb), 0.4);
+}
+
+.karaoke-drop h3,
+.karaoke-processing h3 {
+  font-family: var(--font-display);
+  font-size: 19px;
+  margin-bottom: 6px;
+}
+
+.karaoke-drop p,
+.karaoke-processing p {
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+
+.karaoke-processing {
+  max-width: 560px;
+  padding: 52px 40px;
+  text-align: center;
+}
+
+.karaoke-pulse {
+  animation: karaokePulse 1.4s ease-in-out infinite;
+}
+
+@keyframes karaokePulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 10px 30px rgba(var(--primary-rgb), 0.4); }
+  50% { transform: scale(1.08); box-shadow: 0 14px 44px rgba(var(--primary-rgb), 0.6); }
+}
+
+.karaoke-player {
+  max-width: 560px;
+  padding: 26px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.karaoke-track-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.karaoke-badge {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  flex-shrink: 0;
+}
+
+.karaoke-track-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 14.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.karaoke-transport {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.karaoke-play {
+  width: 56px;
+  height: 56px;
+  background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+  color: #fff;
+  box-shadow: 0 8px 22px rgba(var(--primary-rgb), 0.45);
+  flex-shrink: 0;
+}
+
+.karaoke-timeline {
+  flex: 1;
+  min-width: 0;
+}
+
+.karaoke-slider {
+  background: rgba(var(--primary-rgb), 0.18);
+  accent-color: var(--primary);
+}
+
+.karaoke-slider::-webkit-slider-thumb {
+  background: var(--primary);
+}
+
+.karaoke-times {
+  color: var(--text-tertiary);
+}
+
+.karaoke-fader {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-hover);
+  border: 1px solid var(--border-color);
+}
+
+.karaoke-fader-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.karaoke-fader-label svg {
+  color: var(--primary);
+}
+
+.karaoke-fader-label b {
+  margin-left: auto;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.karaoke-fader .slider-volume {
+  background: rgba(var(--primary-rgb), 0.18);
+}
+
+.karaoke-fader-hints {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-top: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.karaoke-downloads {
+  display: flex;
+  gap: 12px;
+}
+
+.karaoke-downloads .btn-secondary {
+  text-decoration: none;
+  font-size: 13px;
+  padding: 9px 16px;
+}
+
 /* ---------- YouTube holder ---------- */
 
 .yt-holder {

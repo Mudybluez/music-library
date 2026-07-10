@@ -57,6 +57,7 @@ import {
 } from './types';
 import { Browse } from './views/Browse';
 import { DetailView } from './views/DetailView';
+import { KaraokeView } from './views/KaraokeView';
 import { LibraryView, type LibrarySegment } from './views/LibraryView';
 import { ListenNow } from './views/ListenNow';
 import { SearchView } from './views/SearchView';
@@ -381,6 +382,14 @@ function App() {
         return <ListenNow curated={curated} recents={recents} actions={actions} onOpenAlbum={openAlbumGroup} />;
       case 'browse':
         return <Browse tiles={GENRE_TILES} onOpenGenre={openGenre} />;
+      case 'karaoke':
+        return (
+          <KaraokeView
+            onBeforePlay={() => {
+              if (engineRef.current.isPlaying) engineRef.current.togglePlay();
+            }}
+          />
+        );
       case 'search':
         return (
           <SearchView
