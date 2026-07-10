@@ -69,10 +69,18 @@ export type RepeatMode = 'off' | 'all' | 'one';
 
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
+/**
+ * How one track hands over to the next:
+ * - 'off'  — instant cut, no blending
+ * - 'fade' — outgoing fades out, incoming fades in (no overlap)
+ * - 'mix'  — DJ-style overlap on two decks with equal-power gains
+ */
+export type TransitionMode = 'off' | 'fade' | 'mix';
+
 export interface AppSettings {
   theme: ThemeMode;
   autoplayNext: boolean;
-  crossfade: boolean;
+  transition: TransitionMode;
   crossfadeSeconds: number;
   visualizer: boolean;
 }

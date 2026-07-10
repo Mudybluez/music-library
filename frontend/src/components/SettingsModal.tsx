@@ -1,6 +1,13 @@
 import { APP_NAME } from '../config';
-import { IconClose, IconLogout, IconUser } from '../icons';
-import type { AppSettings, ThemeMode } from '../types';
+import {
+  IconClose,
+  IconLogout,
+  IconTransitionCut,
+  IconTransitionFade,
+  IconTransitionMix,
+  IconUser,
+} from '../icons';
+import type { AppSettings, ThemeMode, TransitionMode } from '../types';
 
 interface SettingsModalProps {
   open: boolean;
@@ -16,6 +23,32 @@ const THEMES: { value: ThemeMode; label: string }[] = [
   { value: 'auto', label: 'Auto' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
+];
+
+const TRANSITIONS: {
+  value: TransitionMode;
+  label: string;
+  description: string;
+  Icon: typeof IconTransitionCut;
+}[] = [
+  {
+    value: 'off',
+    label: 'No transition',
+    description: 'Tracks switch instantly with a clean cut.',
+    Icon: IconTransitionCut,
+  },
+  {
+    value: 'fade',
+    label: 'Smooth fade',
+    description: 'Current track fades out, the next one fades in.',
+    Icon: IconTransitionFade,
+  },
+  {
+    value: 'mix',
+    label: 'DJ mix',
+    description: 'Tracks overlap and blend like a live DJ set.',
+    Icon: IconTransitionMix,
+  },
 ];
 
 function Toggle({ checked, onToggle, label }: { checked: boolean; onToggle(): void; label: string }) {
@@ -96,12 +129,29 @@ export function SettingsModal({ open, settings, username, onChange, onClose, onL
             <Toggle checked={settings.autoplayNext} onToggle={() => set('autoplayNext', !settings.autoplayNext)} label="Autoplay next track" />
           </div>
           <div className="settings-row">
-            <span>Crossfade</span>
-            <Toggle checked={settings.crossfade} onToggle={() => set('crossfade', !settings.crossfade)} label="Crossfade" />
+            <span>Track transition</span>
+            <div className="transition-picker" role="radiogroup" aria-label="Track transition">
+              {TRANSITIONS.map(({ value, label, description, Icon }) => (
+                <button
+                  key={value}
+                  className={`transition-opt ${settings.transition === value ? 'active' : ''}`}
+                  role="radio"
+                  aria-checked={settings.transition === value}
+                  aria-label={label}
+                  onClick={() => set('transition', value)}
+                >
+                  <Icon size={20} />
+                  <span className="bubble" role="tooltip">
+                    <b>{label}</b>
+                    <i>{description}</i>
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
-          {settings.crossfade && (
+          {settings.transition !== 'off' && (
             <div className="settings-row">
-              <span>Crossfade duration</span>
+              <span>Transition duration</span>
               <div className="settings-slider">
                 <input
                   type="range"
@@ -110,7 +160,7 @@ export function SettingsModal({ open, settings, username, onChange, onClose, onL
                   step={1}
                   value={settings.crossfadeSeconds}
                   onChange={(e) => set('crossfadeSeconds', parseInt(e.target.value, 10))}
-                  aria-label="Crossfade duration in seconds"
+                  aria-label="Transition duration in seconds"
                 />
                 <span className="settings-value">{settings.crossfadeSeconds}s</span>
               </div>
