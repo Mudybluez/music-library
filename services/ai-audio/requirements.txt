@@ -5,3 +5,4 @@ numpy>=2.0.0
 soundfile
 scipy
 python-multipart
+yt-dlp

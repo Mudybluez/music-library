@@ -36,13 +36,39 @@ def download_file(url: str, dest_path: Path):
     try:
         # Some URLs might require a User-Agent to avoid 403 Forbidden
         req = urllib.request.Request(
-            url, 
+            url,
             headers={'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
         )
         with urllib.request.urlopen(req) as response, open(dest_path, 'wb') as out_file:
             shutil.copyfileobj(response, out_file)
     except Exception as e:
         raise Exception(f"Failed to download file from {url}: {str(e)}")
+
+
+def obtain_audio(url: str, job: str) -> Path:
+    """
+    Fetch audio for a URL. Streaming-page URLs (YouTube) are resolved to
+    their best audio stream via yt-dlp (self-hosted extraction, no external
+    APIs); anything else is treated as a direct file download.
+    """
+    if "youtube.com" in url or "youtu.be" in url:
+        import yt_dlp
+
+        out_tmpl = str(UPLOAD_DIR / f"{job}_dl.%(ext)s")
+        opts = {
+            "format": "bestaudio/best",
+            "outtmpl": out_tmpl,
+            "quiet": True,
+            "no_warnings": True,
+            "noplaylist": True,
+        }
+        with yt_dlp.YoutubeDL(opts) as ydl:
+            info = ydl.extract_info(url, download=True)
+            return Path(ydl.prepare_filename(info))
+
+    dest = UPLOAD_DIR / f"{job}_remote_track.mp3"
+    download_file(url, dest)
+    return dest
 
 def separate_stems(y, sr):
     """
@@ -123,8 +149,8 @@ def separate_audio(
             with open(temp_input_path, "wb") as buffer:
                 shutil.copyfileobj(file.file, buffer)
         else:
-            # Download file from URL
-            download_file(url, temp_input_path)
+            # Resolve streaming URLs via yt-dlp, plain files via HTTP
+            temp_input_path = obtain_audio(url, job)
 
         # Load audio (mono=False preserves stereo)
         y, sr = librosa.load(str(temp_input_path), mono=False, sr=None)
