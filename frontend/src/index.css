@@ -1615,6 +1615,23 @@ img {
   color: rgba(255, 255, 255, 0.5);
 }
 
+/* Unsynced lyrics: static readable sheet, no karaoke animation. */
+.lyric-line.static {
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 24px;
+  font-weight: 600;
+  cursor: default;
+}
+
+.lyrics-note {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.45);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 6px;
+}
+
 .lyrics-empty {
   color: rgba(255, 255, 255, 0.35);
   font-size: 22px;
@@ -2132,10 +2149,30 @@ img {
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.65);
 }
 
-.yt-holder #youtube-player,
-.yt-holder iframe {
+.yt-decks {
+  position: relative;
   width: 100%;
   height: 100%;
+}
+
+.yt-decks > div {
+  position: absolute;
+  inset: 0;
+}
+
+.yt-decks iframe {
+  width: 100%;
+  height: 100%;
+}
+
+/* Only the audible deck is visible; the fading one stays hidden. */
+.yt-decks .yt-standby {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.yt-decks .yt-active {
+  opacity: 1;
 }
 
 .yt-close {

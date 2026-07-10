@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 import { IconClose } from '../icons';
+import { isSynced } from '../lyrics';
 import type { Palette, Track } from '../types';
 
 interface LyricsOverlayProps {
@@ -31,17 +32,21 @@ export function LyricsOverlay({
   playingRef.current = isPlaying;
 
   const lines = useMemo(() => track?.lyrics ?? [], [track]);
+  // Plain (unsynced) lyrics render as a static readable sheet — no
+  // highlight animation, no seeking on click.
+  const synced = useMemo(() => isSynced(lines), [lines]);
   const activeIndex = useMemo(() => {
+    if (!synced) return -1;
     let idx = 0;
     for (let i = 0; i < lines.length; i++) {
       if (currentTime >= lines[i].time) idx = i;
     }
     return idx;
-  }, [currentTime, lines]);
+  }, [currentTime, lines, synced]);
 
   // Auto-scroll the active line into view.
   useEffect(() => {
-    if (!open) return;
+    if (!open || activeIndex < 0) return;
     document.getElementById(`lyric-line-${activeIndex}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [activeIndex, open]);
 
@@ -119,18 +124,25 @@ export function LyricsOverlay({
 
       <div className="lyrics-container">
         {lines.length ? (
-          lines.map((line, index) => (
-            <div
-              key={index}
-              id={`lyric-line-${index}`}
-              className={`lyric-line ${index === activeIndex ? 'active' : index < activeIndex ? 'past' : ''}`}
-              onClick={() => onSeek(line.time)}
-            >
-              {line.text}
-            </div>
-          ))
+          <>
+            {!synced && <div className="lyrics-note">Lyrics are not time-synced for this track.</div>}
+            {lines.map((line, index) => (
+              <div
+                key={index}
+                id={`lyric-line-${index}`}
+                className={
+                  synced
+                    ? `lyric-line ${index === activeIndex ? 'active' : index < activeIndex ? 'past' : ''}`
+                    : 'lyric-line static'
+                }
+                onClick={synced ? () => onSeek(line.time) : undefined}
+              >
+                {line.text}
+              </div>
+            ))}
+          </>
         ) : (
-          <div className="lyrics-empty">Lyrics are not synchronized for this track.</div>
+          <div className="lyrics-empty">Looking for lyrics… none found for this track yet.</div>
         )}
       </div>
     </div>
