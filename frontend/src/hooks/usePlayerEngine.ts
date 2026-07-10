@@ -194,11 +194,34 @@ export function usePlayerEngine(
     onTrackStartRef.current?.(track);
   }
 
-  /** Route a track change through the DJ mixer when it makes sense. */
+  /** Smooth single-deck handover: fade the current track out, then the
+   *  next one in — no overlap. */
+  function fadeTo(track: Track) {
+    const player = activePlayer();
+    if (!player || !readyRef.current[activeDeckRef.current]) {
+      startTrack(track, true);
+      return;
+    }
+    announce(track);
+    setIsPlaying(true);
+    decksRef.current[standbyKey()]?.pauseVideo();
+    const half = Math.max(400, (stateRef.current.settings.crossfadeSeconds * 1000) / 2);
+    ramp(null, player, half, () => {
+      player.loadVideoById({ videoId: track.id, startSeconds: 0 });
+      ramp(player, null, half);
+    });
+    onTrackStartRef.current?.(track);
+  }
+
+  /** Route a track change through the configured transition mode. */
   function transition(track: Track, play: boolean) {
     const { settings: st, isPlaying: playing } = stateRef.current;
-    if (play && st.crossfade && playing && readyRef.current[standbyKey()]) {
+    if (!play || !playing || st.transition === 'off') {
+      startTrack(track, play);
+    } else if (st.transition === 'mix' && readyRef.current[standbyKey()]) {
       crossfadeTo(track);
+    } else if (st.transition === 'fade') {
+      fadeTo(track);
     } else {
       startTrack(track, play);
     }
@@ -322,10 +345,11 @@ export function usePlayerEngine(
       setCurrentTime(time);
       if (dur) setDuration(dur);
 
-      // Start the DJ mix before the outgoing track ends so the decks overlap.
+      // Start the transition before the outgoing track ends: the DJ mix
+      // needs the overlap window, the fade needs room to ramp down.
       const { settings: st, repeat: rp, current: cur } = stateRef.current;
       if (
-        st.crossfade &&
+        st.transition !== 'off' &&
         rp !== 'one' &&
         st.autoplayNext &&
         dur > st.crossfadeSeconds + 2 &&
