@@ -37,6 +37,7 @@ import {
   IconQueue,
   IconUser,
 } from './icons';
+import { fetchLyrics } from './lyrics';
 import { extractPalette, hashPalette } from './palette';
 import { applyTheme, loadRecents, loadSettings, pushRecent, saveSettings } from './storage';
 import {
@@ -47,6 +48,7 @@ import {
   type AlbumGroup,
   type ArtistGroup,
   type GenreTile,
+  type LyricLine,
   type Palette,
   type PlaylistRow,
   type SavedTrack,
@@ -142,6 +144,9 @@ function App() {
   const [pickerTrack, setPickerTrack] = useState<Track | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
+  // ---- Live lyrics (LRCLIB) for tracks without bundled lyrics ----
+  const [lyricsMap, setLyricsMap] = useState<Record<string, LyricLine[]>>({});
+
   // ---- Palette (dynamic blurred background from cover art) ----
   const [palette, setPalette] = useState<Palette>({ start: '#863bff', end: '#47bfff' });
   const currentId = engine.current?.id ?? null;
@@ -162,6 +167,26 @@ function App() {
       alive = false;
     };
   }, [currentId, currentCover]);
+
+  // Resolve lyrics for the current track as soon as it starts.
+  useEffect(() => {
+    const cur = engineRef.current.current;
+    if (!cur || cur.lyrics?.length) return;
+    let alive = true;
+    fetchLyrics(cur).then((lines) => {
+      if (alive && lines) setLyricsMap((m) => (m[cur.id] ? m : { ...m, [cur.id]: lines }));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [currentId]);
+
+  /** Current track with live-resolved lyrics merged in. */
+  const currentWithLyrics: Track | null = engine.current
+    ? engine.current.lyrics?.length
+      ? engine.current
+      : { ...engine.current, lyrics: lyricsMap[engine.current.id] }
+    : null;
 
   // ---- Bootstrapping ----
   useEffect(() => {
@@ -524,7 +549,7 @@ function App() {
 
       <LyricsOverlay
         open={lyricsOpen}
-        track={engine.current}
+        track={currentWithLyrics}
         currentTime={engine.currentTime}
         isPlaying={engine.isPlaying}
         visualizer={settings.visualizer}
@@ -559,12 +584,17 @@ function App() {
         }}
       />
 
-      {/* Persistent YouTube iframe host — never unmounted, only repositioned. */}
+      {/* Persistent YouTube iframe decks — never unmounted, only shown/hidden.
+          Two decks enable the DJ crossfade overlap; only the audible one is
+          visible in video mode. */}
       <div className={`yt-holder ${videoOn ? 'visible' : ''}`}>
         <button className="yt-close" onClick={() => setVideoOn(false)}>
           <IconClose size={16} /> Hide Video
         </button>
-        <div id="youtube-player" />
+        <div className="yt-decks">
+          <div id="youtube-player-a" className={engine.activeDeck === 'a' ? 'yt-active' : 'yt-standby'} />
+          <div id="youtube-player-b" className={engine.activeDeck === 'b' ? 'yt-active' : 'yt-standby'} />
+        </div>
       </div>
     </div>
   );
