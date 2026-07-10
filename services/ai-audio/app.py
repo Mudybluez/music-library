@@ -1,6 +1,7 @@
 import os
 import shutil
 import urllib.request
+import uuid
 import numpy as np
 import librosa
 import soundfile as sf
@@ -43,21 +44,79 @@ def download_file(url: str, dest_path: Path):
     except Exception as e:
         raise Exception(f"Failed to download file from {url}: {str(e)}")
 
+def separate_stems(y, sr):
+    """
+    Frequency-domain center-channel vocal isolation.
+
+    The previous implementation subtracted channels in the time domain
+    ((L-R)/2), which removed EVERYTHING panned to the center — bass, kick
+    and snare included — and its "vocals" output was just the mono mix.
+
+    This version suppresses only the content that is simultaneously:
+      1) center-panned  (soft mask from center/side magnitude dominance),
+      2) inside the vocal frequency band (~120 Hz – 7.8 kHz), so bass,
+         kick fundamentals and cymbal air are left untouched,
+      3) harmonic (HPSS mask), so center-panned drums stay in the mix.
+
+    Returns (vocals_mono, instrumental, is_stereo).
+    """
+    if y.ndim < 2:
+        # Mono source: no spatial information — harmonic/percussive split
+        # is the honest best-effort fallback.
+        harmonic, percussive = librosa.effects.hpss(y)
+        return harmonic, percussive, False
+
+    left, right = y[0], y[1]
+    n_fft, hop = 4096, 1024
+
+    stft_l = librosa.stft(left, n_fft=n_fft, hop_length=hop)
+    stft_r = librosa.stft(right, n_fft=n_fft, hop_length=hop)
+    center = (stft_l + stft_r) / 2
+    side = (stft_l - stft_r) / 2
+
+    # 1) Center dominance (0..1). Squared to bias toward precision:
+    #    less instrument bleed into vocals AND less energy subtracted
+    #    from the instrumental.
+    eps = 1e-9
+    center_mask = (np.abs(center) / (np.abs(center) + np.abs(side) + eps)) ** 2
+
+    # 2) Vocal band limiter — bins outside keep the instrumental intact.
+    freqs = librosa.fft_frequencies(sr=sr, n_fft=n_fft)
+    band = ((freqs >= 120.0) & (freqs <= 7800.0)).astype(np.float32)[:, None]
+
+    # 3) Harmonic share of the center (vocals are harmonic; drums are not).
+    harm, perc = librosa.decompose.hpss(center, margin=2.0)
+    harm_mask = np.abs(harm) / (np.abs(harm) + np.abs(perc) + eps)
+
+    vocal_spec = center * (center_mask * harm_mask * band)
+
+    length = left.shape[0]
+    vocals = librosa.istft(vocal_spec, hop_length=hop, length=length)
+    inst_l = librosa.istft(stft_l - vocal_spec, hop_length=hop, length=length)
+    inst_r = librosa.istft(stft_r - vocal_spec, hop_length=hop, length=length)
+    instrumental = np.stack([inst_l, inst_r])
+    return vocals, instrumental, True
+
+
 @app.post("/api/separate")
-async def separate_audio(
+def separate_audio(
     file: UploadFile = File(None),
     url: str = Query(None)
 ):
     """
     Separates an audio track into Vocal and Instrumental stems.
     Accepts either an uploaded file or a direct audio URL.
+    Sync endpoint on purpose: FastAPI runs it in a worker thread, so the
+    CPU-heavy DSP does not block the event loop.
     """
     if not file and not url:
         raise HTTPException(status_code=400, detail="Must provide either an uploaded file or a URL")
 
     filename = file.filename if file else "remote_track.mp3"
-    temp_input_path = UPLOAD_DIR / filename
-    
+    # Unique job prefix prevents filename collisions and stale-cache hits.
+    job = uuid.uuid4().hex[:8]
+    temp_input_path = UPLOAD_DIR / f"{job}_{filename}"
+
     try:
         if file:
             # Save uploaded file
@@ -66,41 +125,29 @@ async def separate_audio(
         else:
             # Download file from URL
             download_file(url, temp_input_path)
-            
+
         # Load audio (mono=False preserves stereo)
         y, sr = librosa.load(str(temp_input_path), mono=False, sr=None)
-        
-        # Check if audio is stereo
-        if y.ndim < 2:
-            print("Mono audio detected, falling back to HPSS separation")
-            harmonic, percussive = librosa.effects.hpss(y)
-            y_vocal = harmonic
-            y_inst = percussive
-        else:
-            y_L = y[0]
-            y_R = y[1]
-            # Center pan isolation
-            y_vocal = (y_L + y_R) / 2
-            # Side subtraction
-            y_inst = (y_L - y_R) / 2
-            
-        # Define output filenames
+
+        y_vocal, y_inst, _ = separate_stems(y, sr)
+
         stem = Path(filename).stem
-        vocal_filename = f"{stem}_vocals.wav"
-        inst_filename = f"{stem}_instrumental.wav"
-        
-        vocal_path = STATIC_DIR / vocal_filename
-        inst_path = STATIC_DIR / inst_filename
-        
-        # Write wav outputs
-        sf.write(str(vocal_path), y_vocal, sr)
-        sf.write(str(inst_path), y_inst, sr)
-        
+        vocal_filename = f"{job}_{stem}_vocals.wav"
+        inst_filename = f"{job}_{stem}_instrumental.wav"
+
+        # soundfile expects (frames, channels) for multichannel data
+        sf.write(str(STATIC_DIR / vocal_filename), y_vocal.T if y_vocal.ndim > 1 else y_vocal, sr)
+        sf.write(str(STATIC_DIR / inst_filename), y_inst.T if y_inst.ndim > 1 else y_inst, sr)
+
+        # BREAKING: URLs are now host-relative (/static/...) instead of
+        # hardcoded http://localhost:5003 — required for the nginx-proxied
+        # production path and any non-local deployment. No consumer existed
+        # before this change (the frontend never called this endpoint).
         return {
-            "vocalsUrl": f"http://localhost:5003/static/{vocal_filename}",
-            "instrumentalUrl": f"http://localhost:5003/static/{inst_filename}"
+            "vocalsUrl": f"/static/{vocal_filename}",
+            "instrumentalUrl": f"/static/{inst_filename}"
         }
-        
+
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Separation failed: {str(e)}")
     finally:
